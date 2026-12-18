@@ -6,6 +6,30 @@ export interface OmniStatus {
   readonly omniStatusBrand: unique symbol;
 }
 
+export interface OmniInboxPosition {
+  readonly omniInboxPositionBrand: unique symbol;
+}
+
+export interface OmniInbox {
+  ending: OmniInboxPosition;
+}
+
+export interface OmniLibraryPosition {
+  readonly omniLibraryPositionBrand: unique symbol;
+}
+
+export interface OmniLibrary {
+  ending: OmniLibraryPosition;
+}
+
+export interface OmniTagsPosition {
+  readonly omniTagsPositionBrand: unique symbol;
+}
+
+export interface OmniTags {
+  ending: OmniTagsPosition;
+}
+
 export interface OmniFolder {
   id: OmniIdentifier;
   name: string;
@@ -28,6 +52,7 @@ export interface OmniTask {
   taskStatus: OmniStatus;
   flagged: boolean;
   inInbox: boolean;
+  active: boolean;
   hasChildren: boolean;
   dueDate: Date | null;
   deferDate: Date | null;
@@ -38,7 +63,14 @@ export interface OmniTask {
   parent: OmniTask | null;
   children: OmniTask[];
   tags: OmniTag[];
+  markComplete(): void;
+  markIncomplete(): void;
+  drop(allOccurrences: boolean): void;
+  addTag(tag: OmniTag): void;
+  removeTag(tag: OmniTag): void;
 }
+
+export type OmniTaskPosition = OmniProject | OmniTask | OmniInboxPosition;
 
 export interface OmniProject {
   id: OmniIdentifier;
@@ -57,16 +89,24 @@ export interface OmniProject {
 }
 
 export interface OmniTaskClass {
+  new (name: string, position: OmniTaskPosition): OmniTask;
   Status: Record<"Available" | "Blocked" | "Completed" | "Dropped" | "DueSoon" | "Next" | "Overdue", OmniStatus>;
   byIdentifier(id: string): OmniTask | null;
 }
 
 export interface OmniProjectClass {
+  new (name: string, folder?: OmniFolder): OmniProject;
   Status: Record<"Active" | "OnHold" | "Done" | "Dropped", OmniStatus>;
   byIdentifier(id: string): OmniProject | null;
 }
 
 export interface OmniTagClass {
+  new (name: string, parent?: OmniTag): OmniTag;
   Status: Record<"Active" | "OnHold" | "Dropped", OmniStatus>;
   byIdentifier(id: string): OmniTag | null;
+}
+
+export interface OmniFolderClass {
+  new (name: string, parent?: OmniFolder): OmniFolder;
+  byIdentifier(id: string): OmniFolder | null;
 }

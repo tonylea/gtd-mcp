@@ -1,77 +1,23 @@
 import assert from 'node:assert/strict';
-import { after, before, describe, test } from 'node:test';
-import type { Client } from '@modelcontextprotocol/client';
-import { callTool, connectToServer } from '../test/support/mcpClient.ts';
+import { describe, test } from 'node:test';
+import { callTool } from '../test/support/mcpClient.ts';
 import { removeTestFixtures } from '../src/omnifocus/testFixtures.ts';
-import { createFixture } from './support/fixture.ts';
 import type { Fixture, Ref } from './support/fixture.ts';
+import { callOk as callOkWith, useOmniFocusSession } from './support/omniFocusSession.ts';
+import type { FolderRow, ProjectDetail, ProjectSummary, TagSummary, TaskDetail, TaskSummary } from './support/omniFocusSession.ts';
 
 const HOSTILE_ID = 'x"\'`${process.exit(1)}\\\n</script>é\u{1F600}';
 const BETWEEN_DUE_DATES = '2050-01-01T00:00:00Z';
 const AFTER_DUE_DATES = '2100-01-01T00:00:00Z';
 
-interface TaskSummary {
-  id: string;
-  name: string;
-  status: string;
-  flagged: boolean;
-  inInbox: boolean;
-  hasChildren: boolean;
-  dueDate: string | null;
-  deferDate: string | null;
-  projectId: string | null;
-  projectName: string | null;
-  tagNames: string[];
-}
+const session = useOmniFocusSession();
 
-interface TaskDetail extends TaskSummary {
-  note: string;
-  estimatedMinutes: number | null;
-  parentTaskId: string | null;
-  children: TaskSummary[];
-}
-
-interface ProjectSummary {
-  id: string;
-  name: string;
-  status: string;
-  folderPath: string | null;
-  nextReviewDate: string | null;
-  remainingTaskCount: number;
-  availableTaskCount: number;
-}
-
-interface TagSummary {
-  id: string;
-  name: string;
-  status: string;
-  parentName: string | null;
-  availableTaskCount: number;
-}
-
-let client: Client;
-let fixture: Fixture;
-
-before(async () => {
-  fixture = await createFixture();
-  client = await connectToServer();
-});
-
-after(async () => {
-  await client?.close();
-  await removeTestFixtures();
-});
-
-const callOk = async <T>(name: string, args: Record<string, unknown> = {}): Promise<T> => {
-  const { isError, text } = await callTool(client, name, args);
-  assert.equal(isError, false, text);
-  return JSON.parse(text) as T;
-};
+const callOk = <T>(name: string, args: Record<string, unknown> = {}) => callOkWith<T>(session.client, name, args);
 
 const listFixtureTasks = (filter: Record<string, unknown> = {}) =>
   callOk<{ total: number; tasks: TaskSummary[] }>('omnifocus_list_tasks', {
     availability: 'any',
-    search: fixture.prefix,
+    search: session.fixture.prefix,
     limit: 500,
     ...filter,
   });
@@ -80,13 +26,13 @@ const fixtureTaskNames = async (filter: Record<string, unknown> = {}) => sortedN
 
 const fixtureProjects = async (filter: Record<string, unknown>) => {
   const { projects } = await callOk<{ projects: ProjectSummary[] }>('omnifocus_list_projects', { limit: 500, ...filter });
-  return projects.filter((project) => project.name.startsWith(fixture.prefix));
+  return projects.filter((project) => project.name.startsWith(session.fixture.prefix));
 };
 
 const sortedNames = (rows: { name: string }[]) => rows.map((row) => row.name).sort();
 const namesOf = (...refs: Ref[]) => refs.map((ref) => ref.name).sort();
 
-const taskRefs = () => fixture.tasks;
+const taskRefs = () => session.fixture.tasks;
 const everyTask = () => Object.values(taskRefs());
 const allTaskNamesExcept = (...excluded: Ref[]) =>
   namesOf(...everyTask().filter((task) => !excluded.some((other) => other.id === task.id)));
@@ -139,7 +85,7 @@ describe('omnifocus_list_tasks availability', () => {
   test('a deferred task reports its defer date and an undeferred task reports none', async () => {
     const { tasks } = await listFixtureTasks();
     const deferDateOf = (ref: Ref) => tasks.find((task) => task.id === ref.id)?.deferDate;
-    assert.equal(deferDateOf(taskRefs().deferred), fixture.farFutureDate);
+    assert.equal(deferDateOf(taskRefs().deferred), session.fixture.farFutureDate);
     assert.equal(deferDateOf(taskRefs().futureDue), null);
   });
 });
@@ -166,13 +112,13 @@ describe('omnifocus_list_tasks filters', () => {
 
   test('tagId returns the tagged tasks, including completed ones when availability is any', async () => {
     const t = taskRefs();
-    assert.deepEqual(await fixtureTaskNames({ tagId: fixture.tag.id }), namesOf(t.flaggedOverdueNoted, t.subOne, t.completed));
+    assert.deepEqual(await fixtureTaskNames({ tagId: session.fixture.tag.id }), namesOf(t.flaggedOverdueNoted, t.subOne, t.completed));
   });
 
   test('tagId combined with availability available leaves out the completed task', async () => {
     const t = taskRefs();
     assert.deepEqual(
-      await fixtureTaskNames({ tagId: fixture.tag.id, availability: 'available' }),
+      await fixtureTaskNames({ tagId: session.fixture.tag.id, availability: 'available' }),
       namesOf(t.flaggedOverdueNoted, t.subOne),
     );
   });
@@ -180,10 +126,10 @@ describe('omnifocus_list_tasks filters', () => {
   test('projectId returns exactly that project\'s tasks', async () => {
     const t = taskRefs();
     assert.deepEqual(
-      await fixtureTaskNames({ projectId: fixture.projects.main.id }),
+      await fixtureTaskNames({ projectId: session.fixture.projects.main.id }),
       namesOf(t.flaggedOverdueNoted, t.futureDue, t.parent, t.subOne, t.subTwo, t.completed, t.dropped, t.deferred),
     );
-    assert.deepEqual(await fixtureTaskNames({ projectId: fixture.projects.stalled.id }), namesOf(t.stalledProjectDeferred));
+    assert.deepEqual(await fixtureTaskNames({ projectId: session.fixture.projects.stalled.id }), namesOf(t.stalledProjectDeferred));
   });
 
   test('dueBefore between the two due dates returns only the earlier one', async () => {
@@ -202,23 +148,23 @@ describe('omnifocus_list_tasks filters', () => {
 
 describe('omnifocus_list_tasks search', () => {
   test('matches by name', async () => {
-    assert.deepEqual(await fixtureTaskNames({ search: `${fixture.prefix} sub one` }), namesOf(taskRefs().subOne));
+    assert.deepEqual(await fixtureTaskNames({ search: `${session.fixture.prefix} sub one` }), namesOf(taskRefs().subOne));
   });
 
   test('matches by note phrase', async () => {
-    assert.deepEqual(await fixtureTaskNames({ search: fixture.noteKeyword }), namesOf(taskRefs().flaggedOverdueNoted));
+    assert.deepEqual(await fixtureTaskNames({ search: session.fixture.noteKeyword }), namesOf(taskRefs().flaggedOverdueNoted));
   });
 
   test('is case-insensitive for names and notes', async () => {
     assert.deepEqual(
-      await fixtureTaskNames({ search: fixture.noteKeyword.toUpperCase() }),
+      await fixtureTaskNames({ search: session.fixture.noteKeyword.toUpperCase() }),
       namesOf(taskRefs().flaggedOverdueNoted),
     );
-    assert.deepEqual(await fixtureTaskNames({ search: `${fixture.prefix} SUB ONE`.toUpperCase() }), namesOf(taskRefs().subOne));
+    assert.deepEqual(await fixtureTaskNames({ search: `${session.fixture.prefix} SUB ONE`.toUpperCase() }), namesOf(taskRefs().subOne));
   });
 
   test('matching nothing returns an empty result with a zero total', async () => {
-    const { total, tasks } = await listFixtureTasks({ search: `${fixture.prefix} matches-nothing-at-all` });
+    const { total, tasks } = await listFixtureTasks({ search: `${session.fixture.prefix} matches-nothing-at-all` });
     assert.equal(total, 0);
     assert.deepEqual(tasks, []);
   });
@@ -247,10 +193,10 @@ describe('omnifocus_list_tasks limit', () => {
 
 describe('omnifocus_list_tasks errors', () => {
   test('unknown project and tag ids are reported with the id', async () => {
-    const project = await callTool(client, 'omnifocus_list_tasks', { projectId: 'nope-project' });
+    const project = await callTool(session.client, 'omnifocus_list_tasks', { projectId: 'nope-project' });
     assert.equal(project.isError, true);
     assert.match(project.text, /Project not found: nope-project/);
-    const tag = await callTool(client, 'omnifocus_list_tasks', { tagId: 'nope-tag' });
+    const tag = await callTool(session.client, 'omnifocus_list_tasks', { tagId: 'nope-tag' });
     assert.equal(tag.isError, true);
     assert.match(tag.text, /Tag not found: nope-tag/);
   });
@@ -277,14 +223,14 @@ describe('omnifocus_get_task', () => {
 
   test('the noted task carries its note, tag, due date, estimate, flag and project', async () => {
     const noted = await callOk<TaskDetail>('omnifocus_get_task', { id: taskRefs().flaggedOverdueNoted.id });
-    assert.ok(noted.note.includes(fixture.noteKeyword));
-    assert.deepEqual(noted.tagNames, [fixture.tag.name]);
-    assert.equal(noted.dueDate, fixture.pastDate);
-    assert.equal(noted.estimatedMinutes, fixture.estimatedMinutes);
+    assert.ok(noted.note.includes(session.fixture.noteKeyword));
+    assert.deepEqual(noted.tagNames, [session.fixture.tag.name]);
+    assert.equal(noted.dueDate, session.fixture.pastDate);
+    assert.equal(noted.estimatedMinutes, session.fixture.estimatedMinutes);
     assert.equal(noted.flagged, true);
     assert.equal(noted.status, 'overdue');
-    assert.equal(noted.projectId, fixture.projects.main.id);
-    assert.equal(noted.projectName, fixture.projects.main.name);
+    assert.equal(noted.projectId, session.fixture.projects.main.id);
+    assert.equal(noted.projectName, session.fixture.projects.main.name);
   });
 
   test('a completed task has a completion date and the inbox task has no project', async () => {
@@ -296,20 +242,20 @@ describe('omnifocus_get_task', () => {
   });
 
   test('an unknown id is an error naming the id', async () => {
-    const { isError, text } = await callTool(client, 'omnifocus_get_task', { id: 'definitely-not-a-task' });
+    const { isError, text } = await callTool(session.client, 'omnifocus_get_task', { id: 'definitely-not-a-task' });
     assert.equal(isError, true);
     assert.match(text, /Task not found: definitely-not-a-task/);
   });
 
   test('hostile characters come back intact inside the error message', async () => {
-    const { isError, text } = await callTool(client, 'omnifocus_get_task', { id: HOSTILE_ID });
+    const { isError, text } = await callTool(session.client, 'omnifocus_get_task', { id: HOSTILE_ID });
     assert.equal(isError, true);
     assert.ok(text.includes(HOSTILE_ID), text);
   });
 });
 
 describe('omnifocus_list_projects', () => {
-  const projectNames = (...keys: (keyof Fixture['projects'])[]) => namesOf(...keys.map((key) => fixture.projects[key]));
+  const projectNames = (...keys: (keyof Fixture['projects'])[]) => namesOf(...keys.map((key) => session.fixture.projects[key]));
 
   test('status active returns the active fixture projects', async () => {
     assert.deepEqual(
@@ -359,17 +305,25 @@ describe('omnifocus_list_projects', () => {
   test('summaries carry the folder path from the top, the review date and exact task counts', async () => {
     const projects = await fixtureProjects({ status: 'any' });
     const byId = (ref: Ref) => projects.find((project) => project.id === ref.id);
-    assert.equal(byId(fixture.projects.main)?.folderPath, fixture.folder.name);
-    assert.equal(byId(fixture.projects.reviewFuture)?.folderPath, `${fixture.folder.name} / ${fixture.nestedFolder.name}`);
-    assert.equal(byId(fixture.projects.reviewPast)?.nextReviewDate, fixture.pastDate);
-    assert.equal(byId(fixture.projects.reviewFuture)?.nextReviewDate, fixture.farFutureDate);
-    const main = byId(fixture.projects.main);
+    assert.equal(byId(session.fixture.projects.main)?.folderPath, session.fixture.folder.name);
+    assert.equal(byId(session.fixture.projects.reviewFuture)?.folderPath, `${session.fixture.folder.name} / ${session.fixture.nestedFolder.name}`);
+    assert.equal(byId(session.fixture.projects.reviewPast)?.nextReviewDate, session.fixture.pastDate);
+    assert.equal(byId(session.fixture.projects.reviewFuture)?.nextReviewDate, session.fixture.farFutureDate);
+    const main = byId(session.fixture.projects.main);
     assert.equal(main?.remainingTaskCount, 6);
     assert.equal(main?.availableTaskCount, 4);
-    const stalled = byId(fixture.projects.stalled);
+    const stalled = byId(session.fixture.projects.stalled);
     assert.equal(stalled?.remainingTaskCount, 1);
     assert.equal(stalled?.availableTaskCount, 0);
-    assert.equal(byId(fixture.projects.reviewPast)?.remainingTaskCount, 0);
+    assert.equal(byId(session.fixture.projects.reviewPast)?.remainingTaskCount, 0);
+  });
+
+  test('summaries report the project type as parallel, sequential or singleActions', async () => {
+    const projects = await fixtureProjects({ status: 'any' });
+    const typeOf = (ref: Ref) => projects.find((project) => project.id === ref.id)?.type;
+    assert.equal(typeOf(session.fixture.projects.main), 'parallel');
+    assert.equal(typeOf(session.fixture.projects.stalled), 'sequential');
+    assert.equal(typeOf(session.fixture.projects.reviewFuture), 'singleActions');
   });
 
   test('limit caps the rows while total counts every match', async () => {
@@ -382,16 +336,96 @@ describe('omnifocus_list_projects', () => {
   });
 });
 
-const fixtureProjectCount = () => Object.keys(fixture.projects).length;
+const fixtureProjectCount = () => Object.keys(session.fixture.projects).length;
 
 describe('omnifocus_list_tags', () => {
   test('contains the fixture tags with their parent and exact available task counts', async () => {
     const tags = await callOk<TagSummary[]>('omnifocus_list_tags');
-    const fixtureTags = tags.filter((tag) => tag.name.startsWith(fixture.prefix)).sort((a, b) => a.name.localeCompare(b.name));
+    const fixtureTags = tags.filter((tag) => tag.name.startsWith(session.fixture.prefix)).sort((a, b) => a.name.localeCompare(b.name));
     assert.deepEqual(fixtureTags, [
-      { id: fixture.childTag.id, name: fixture.childTag.name, status: 'active', parentName: fixture.tag.name, availableTaskCount: 0 },
-      { id: fixture.tag.id, name: fixture.tag.name, status: 'active', parentName: null, availableTaskCount: 2 },
+      { id: session.fixture.childTag.id, name: session.fixture.childTag.name, status: 'active', parentName: session.fixture.tag.name, availableTaskCount: 0 },
+      { id: session.fixture.tag.id, name: session.fixture.tag.name, status: 'active', parentName: null, availableTaskCount: 2 },
     ]);
+  });
+});
+
+describe('omnifocus_list_folders', () => {
+  test('reports each fixture folder with its id, name and path from the top', async () => {
+    const folders = await callOk<FolderRow[]>('omnifocus_list_folders');
+    const fixtureFolders = folders.filter((folder) => folder.name.startsWith(session.fixture.prefix)).sort((a, b) => a.name.localeCompare(b.name));
+    const { folder, nestedFolder } = session.fixture;
+    assert.deepEqual(fixtureFolders, [
+      { id: folder.id, name: folder.name, path: folder.name },
+      { id: nestedFolder.id, name: nestedFolder.name, path: `${folder.name} / ${nestedFolder.name}` },
+    ]);
+  });
+});
+
+describe('omnifocus_get_folder', () => {
+  test('returns the same row as the folder list', async () => {
+    const folders = await callOk<FolderRow[]>('omnifocus_list_folders');
+    for (const ref of [session.fixture.folder, session.fixture.nestedFolder]) {
+      assert.deepEqual(await callOk<FolderRow>('omnifocus_get_folder', { id: ref.id }), folders.find((folder) => folder.id === ref.id));
+    }
+  });
+
+  test('an unknown id is an error naming the id', async () => {
+    const { isError, text } = await callTool(session.client, 'omnifocus_get_folder', { id: 'nope-folder' });
+    assert.equal(isError, true);
+    assert.match(text, /Folder not found: nope-folder/);
+  });
+});
+
+describe('omnifocus_get_tag', () => {
+  test('returns the same row as the tag list, for a parent and a child tag', async () => {
+    const tags = await callOk<TagSummary[]>('omnifocus_list_tags');
+    for (const ref of [session.fixture.tag, session.fixture.childTag]) {
+      assert.deepEqual(await callOk<TagSummary>('omnifocus_get_tag', { id: ref.id }), tags.find((tag) => tag.id === ref.id));
+    }
+  });
+
+  test('an unknown id is an error naming the id', async () => {
+    const { isError, text } = await callTool(session.client, 'omnifocus_get_tag', { id: 'nope-tag' });
+    assert.equal(isError, true);
+    assert.match(text, /Tag not found: nope-tag/);
+  });
+});
+
+describe('omnifocus_get_project', () => {
+  const getProject = (ref: Ref) => callOk<ProjectDetail>('omnifocus_get_project', { id: ref.id });
+
+  test('returns the same summary as the project list, plus note, defer date and last review date', async () => {
+    const projects = await fixtureProjects({ status: 'any' });
+    for (const ref of Object.values(session.fixture.projects)) {
+      const { note, deferDate, lastReviewDate, ...summary } = await getProject(ref);
+      assert.deepEqual(summary, projects.find((project) => project.id === ref.id), ref.name);
+      assert.equal(note, '');
+      assert.equal(deferDate, null);
+      assert.equal(typeof lastReviewDate, 'string');
+    }
+  });
+
+  test('carries the exact folder path, review date and task counts of the project it names', async () => {
+    const main = await getProject(session.fixture.projects.main);
+    assert.equal(main.name, session.fixture.projects.main.name);
+    assert.equal(main.folderPath, session.fixture.folder.name);
+    assert.equal(main.remainingTaskCount, 6);
+    assert.equal(main.availableTaskCount, 4);
+    const reviewPast = await getProject(session.fixture.projects.reviewPast);
+    assert.equal(reviewPast.nextReviewDate, session.fixture.pastDate);
+    assert.equal((await getProject(session.fixture.projects.onHold)).status, 'onHold');
+  });
+
+  test('a task id is not a project id', async () => {
+    const { isError, text } = await callTool(session.client, 'omnifocus_get_project', { id: session.fixture.tasks.parent.id });
+    assert.equal(isError, true);
+    assert.match(text, new RegExp(`Project not found: ${session.fixture.tasks.parent.id}`));
+  });
+
+  test('an unknown id is an error naming the id', async () => {
+    const { isError, text } = await callTool(session.client, 'omnifocus_get_project', { id: 'definitely-not-a-project' });
+    assert.equal(isError, true);
+    assert.match(text, /Project not found: definitely-not-a-project/);
   });
 });
 

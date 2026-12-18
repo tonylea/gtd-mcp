@@ -1,11 +1,13 @@
-import type { OmniFolder, OmniProject, OmniProjectClass, OmniStatus, OmniTag, OmniTagClass, OmniTask, OmniTaskClass } from './omniAutomation.ts';
+import type { OmniFolder, OmniFolderClass, OmniProject, OmniProjectClass, OmniStatus, OmniTag, OmniTagClass, OmniTask, OmniTaskClass } from './omniAutomation.ts';
 
 declare const flattenedTasks: OmniTask[];
 declare const flattenedProjects: OmniProject[];
 declare const flattenedTags: OmniTag[];
+declare const flattenedFolders: OmniFolder[];
 declare const Task: OmniTaskClass;
 declare const Project: OmniProjectClass;
 declare const Tag: OmniTagClass;
+declare const Folder: OmniFolderClass;
 
 export type TaskAvailability = 'available' | 'remaining' | 'completed' | 'dropped' | 'any';
 export type ProjectStatusFilter = 'active' | 'onHold' | 'done' | 'dropped' | 'any';
@@ -22,6 +24,18 @@ export interface ListTasksFilter {
 }
 
 export interface GetTaskArgs {
+  id: string;
+}
+
+export interface GetProjectArgs {
+  id: string;
+}
+
+export interface GetFolderArgs {
+  id: string;
+}
+
+export interface GetTagArgs {
   id: string;
 }
 
@@ -95,13 +109,9 @@ export function gtdQueriesRunInsideOmniFocus() {
     };
   };
 
-  const folderPath = (project: OmniProject) => {
+  const pathFromTop = (start: OmniFolder | null) => {
     const names: string[] = [];
-    let folder: OmniFolder | null = project.parentFolder;
-    while (folder) {
-      names.unshift(folder.name);
-      folder = folder.parent;
-    }
+    for (let folder = start; folder; folder = folder.parent) names.unshift(folder.name);
     return names.length > 0 ? names.join(' / ') : null;
   };
 
@@ -115,13 +125,15 @@ export function gtdQueriesRunInsideOmniFocus() {
     };
   };
 
+  const projectType = (project: OmniProject) =>
+    project.containsSingletonActions ? 'singleActions' : project.sequential ? 'sequential' : 'parallel';
+
   const summariseProject = (project: OmniProject, counts: ReturnType<typeof taskCounts>) => ({
     id: project.id.primaryKey,
     name: project.name,
     status: projectStatusNames.get(project.status) ?? 'unknown',
-    folderPath: folderPath(project),
-    sequential: project.sequential,
-    singleActions: project.containsSingletonActions,
+    folderPath: pathFromTop(project.parentFolder),
+    type: projectType(project),
     dueDate: isoOrNull(project.dueDate),
     nextReviewDate: isoOrNull(project.nextReviewDate),
     ...counts,
@@ -192,16 +204,35 @@ export function gtdQueriesRunInsideOmniFocus() {
     };
   };
 
-  const listTags = () =>
-    flattenedTags.map((tag) => ({
-      id: tag.id.primaryKey,
-      name: tag.name,
-      status: tagStatusNames.get(tag.status) ?? 'unknown',
-      parentName: tag.parent ? tag.parent.name : null,
-      availableTaskCount: tag.availableTasks.length,
-    }));
+  const getProject = (args: GetProjectArgs) => {
+    const project = requireFound(Project.byIdentifier(args.id), 'Project', args.id);
+    return {
+      ...summariseProject(project, taskCounts(project)),
+      note: project.note,
+      deferDate: isoOrNull(project.deferDate),
+      lastReviewDate: isoOrNull(project.lastReviewDate),
+    };
+  };
 
-  return { listTasks, getTask, listProjects, listTags };
+  const summariseFolder = (folder: OmniFolder) => ({ id: folder.id.primaryKey, name: folder.name, path: pathFromTop(folder) });
+
+  const listFolders = () => flattenedFolders.map(summariseFolder);
+
+  const getFolder = (args: GetFolderArgs) => summariseFolder(requireFound(Folder.byIdentifier(args.id), 'Folder', args.id));
+
+  const summariseTag = (tag: OmniTag) => ({
+    id: tag.id.primaryKey,
+    name: tag.name,
+    status: tagStatusNames.get(tag.status) ?? 'unknown',
+    parentName: tag.parent ? tag.parent.name : null,
+    availableTaskCount: tag.availableTasks.length,
+  });
+
+  const listTags = () => flattenedTags.map(summariseTag);
+
+  const getTag = (args: GetTagArgs) => summariseTag(requireFound(Tag.byIdentifier(args.id), 'Tag', args.id));
+
+  return { listTasks, getTask, listProjects, getProject, listFolders, getFolder, listTags, getTag };
 }
 
 export type GtdQueries = ReturnType<typeof gtdQueriesRunInsideOmniFocus>;

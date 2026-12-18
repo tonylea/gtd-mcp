@@ -23,6 +23,8 @@ interface ScriptProject extends Named {
   id: { primaryKey: string };
   status: unknown;
   nextReviewDate: Date | null;
+  sequential: boolean;
+  containsSingletonActions: boolean;
 }
 
 interface ScriptTag extends Named {
@@ -121,6 +123,7 @@ function buildFixtureRunInsideOmniFocus(request: FixtureRequest) {
   deferred.deferDate = farFuture;
 
   const stalled = newProject('stalled project');
+  stalled.sequential = true;
   const stalledProjectDeferred = newTask('stalled project deferred', stalled);
   stalledProjectDeferred.deferDate = farFuture;
 
@@ -134,6 +137,7 @@ function buildFixtureRunInsideOmniFocus(request: FixtureRequest) {
   reviewPast.nextReviewDate = past;
   const reviewFuture = newProject('review future project', nestedFolder);
   reviewFuture.nextReviewDate = farFuture;
+  reviewFuture.containsSingletonActions = true;
 
   const inboxTask = newTask('inbox', inbox.ending);
 

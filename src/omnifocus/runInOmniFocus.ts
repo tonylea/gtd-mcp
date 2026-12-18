@@ -2,6 +2,8 @@ import { execFile } from 'node:child_process';
 import { SerialQueue } from './serialQueue.ts';
 import { gtdQueriesRunInsideOmniFocus } from './gtdQueries.ts';
 import type { GtdQueries } from './gtdQueries.ts';
+import { gtdCommandsRunInsideOmniFocus } from './gtdCommands.ts';
+import type { GtdCommands } from './gtdCommands.ts';
 
 const OSASCRIPT_LINES = [
   'on run argv',
@@ -13,8 +15,6 @@ const OSASCRIPT_LINES = [
 const MAX_OUTPUT_BYTES = 256 * 1024 * 1024;
 
 type Envelope = { value: unknown } | { error: string };
-
-const queriesSource = gtdQueriesRunInsideOmniFocus.toString();
 
 const guardedScript = (expression: string) => `(() => {
   try {
@@ -47,11 +47,20 @@ export function runProgramInOmniFocus<A extends unknown[], R>(program: (...args:
   return runExpression(`(${program.toString()})(...${JSON.stringify(args)})`) as Promise<R>;
 }
 
-export function runGtdQuery<N extends keyof GtdQueries>(
+type Program = () => Record<string, (...args: never[]) => unknown>;
+
+function runProgramMember<P extends Program, N extends keyof ReturnType<P> & string>(
+  program: P,
   name: N,
-  ...args: Parameters<GtdQueries[N]>
-): Promise<ReturnType<GtdQueries[N]>> {
-  return runExpression(
-    `(${queriesSource})()[${JSON.stringify(name)}](...${JSON.stringify(args)})`,
-  ) as Promise<ReturnType<GtdQueries[N]>>;
+  args: Parameters<ReturnType<P>[N]>,
+): Promise<ReturnType<ReturnType<P>[N]>> {
+  return runExpression(`(${program.toString()})()[${JSON.stringify(name)}](...${JSON.stringify(args)})`) as Promise<
+    ReturnType<ReturnType<P>[N]>
+  >;
 }
+
+export const runGtdQuery = <N extends keyof GtdQueries & string>(name: N, ...args: Parameters<GtdQueries[N]>) =>
+  runProgramMember(gtdQueriesRunInsideOmniFocus, name, args);
+
+export const runGtdCommand = <N extends keyof GtdCommands & string>(name: N, ...args: Parameters<GtdCommands[N]>) =>
+  runProgramMember(gtdCommandsRunInsideOmniFocus, name, args);
