@@ -1,0 +1,57 @@
+import { execFile } from 'node:child_process';
+import { SerialQueue } from './serialQueue.ts';
+import { gtdQueriesRunInsideOmniFocus } from './gtdQueries.ts';
+import type { GtdQueries } from './gtdQueries.ts';
+
+const OSASCRIPT_LINES = [
+  'on run argv',
+  'with timeout of 60 seconds',
+  'tell application "OmniFocus" to evaluate javascript (item 1 of argv)',
+  'end timeout',
+  'end run',
+];
+const MAX_OUTPUT_BYTES = 256 * 1024 * 1024;
+
+type Envelope = { value: unknown } | { error: string };
+
+const queriesSource = gtdQueriesRunInsideOmniFocus.toString();
+
+const guardedScript = (expression: string) => `(() => {
+  try {
+    const value = ${expression};
+    return JSON.stringify({ value });
+  } catch (caught) {
+    return JSON.stringify({ error: String(caught && caught.message ? caught.message : caught) });
+  }
+})()`;
+
+const runOsascript = (script: string) =>
+  new Promise<string>((resolve, reject) => {
+    const osascriptArgs = [...OSASCRIPT_LINES.flatMap((line) => ['-e', line]), script];
+    execFile('osascript', osascriptArgs, { maxBuffer: MAX_OUTPUT_BYTES }, (failure, stdout, stderr) => {
+      if (failure) reject(new Error(stderr.trim() || failure.message));
+      else resolve(stdout);
+    });
+  });
+
+const osascriptQueue = new SerialQueue();
+
+const runExpression = (expression: string) =>
+  osascriptQueue.run(async () => {
+    const envelope: Envelope = JSON.parse(await runOsascript(guardedScript(expression)));
+    if ('error' in envelope) throw new Error(envelope.error);
+    return envelope.value;
+  });
+
+export function runProgramInOmniFocus<A extends unknown[], R>(program: (...args: A) => R, ...args: A): Promise<R> {
+  return runExpression(`(${program.toString()})(...${JSON.stringify(args)})`) as Promise<R>;
+}
+
+export function runGtdQuery<N extends keyof GtdQueries>(
+  name: N,
+  ...args: Parameters<GtdQueries[N]>
+): Promise<ReturnType<GtdQueries[N]>> {
+  return runExpression(
+    `(${queriesSource})()[${JSON.stringify(name)}](...${JSON.stringify(args)})`,
+  ) as Promise<ReturnType<GtdQueries[N]>>;
+}
