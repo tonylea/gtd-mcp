@@ -15,16 +15,22 @@ after(async () => {
 
 describe('tool catalogue', () => {
   const readOnlyTools = ['omnifocus_get_task', 'omnifocus_list_projects', 'omnifocus_list_tags', 'omnifocus_list_tasks'];
+  const testFixtureTools = ['omnifocus_remove_test_fixtures'];
 
   test('lists exactly the known tools, each with a description', async () => {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((tool) => tool.name).sort(), readOnlyTools);
+    assert.deepEqual(tools.map((tool) => tool.name).sort(), [...readOnlyTools, ...testFixtureTools].sort());
     for (const tool of tools) assert.ok(tool.description && tool.description.length > 0, tool.name);
   });
 
-  test('every tool is marked read-only', async () => {
+  test('query tools are marked read-only and the fixture cleanup is a write that is not flagged destructive', async () => {
     const { tools } = await client.listTools();
-    for (const tool of tools) assert.equal(tool.annotations?.readOnlyHint, true, tool.name);
+    const annotationsOf = (name: string) => tools.find((tool) => tool.name === name)?.annotations;
+    for (const name of readOnlyTools) assert.equal(annotationsOf(name)?.readOnlyHint, true, name);
+    for (const name of testFixtureTools) {
+      assert.equal(annotationsOf(name)?.readOnlyHint, false, name);
+      assert.equal(annotationsOf(name)?.destructiveHint, false, name);
+    }
   });
 });
 

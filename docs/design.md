@@ -23,3 +23,4 @@ Decisions already made, with the reason for each. Change one only with the owner
 ## Tools
 
 - **A small set of task-shaped tools in GTD terms**, with bounded output (default limits, lean fields) and stable ids. Reason: a full database dump overflows a model's context, and ids make follow-up calls unambiguous.
+- **`omnifocus_remove_test_fixtures` is not flagged destructive.** It deletes only objects whose names start with the test-fixture marker, which are only ever test resources, so it carries `destructiveHint: false`. Reason: an interrupted test run leaves the fixture in OmniFocus, it syncs to every device, and a device without this repo needs a way to clear it. The marker and the sweep live in `src/omnifocus/testFixtures.ts`; building the fixture stays in test support.

@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { runGtdQuery } from './runInOmniFocus.ts';
+import { removeTestFixtures, TEST_FIXTURE_MARKER } from './testFixtures.ts';
 
 const limitField = z
   .number()
@@ -101,5 +102,16 @@ export function registerOmniFocusTools(server: McpServer) {
       annotations: readOnly,
     },
     () => toToolResult(() => runGtdQuery('listTags')),
+  );
+
+  server.registerTool(
+    'omnifocus_remove_test_fixtures',
+    {
+      title: 'Remove leftover OmniFocus test fixtures',
+      description: `Delete what an interrupted run of this server's own test suite left behind: folders, projects, tasks and tags whose names start with "${TEST_FIXTURE_MARKER}". It deletes nothing else and reports how many of each it removed.`,
+      inputSchema: emptyInput,
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    () => toToolResult(removeTestFixtures),
   );
 }

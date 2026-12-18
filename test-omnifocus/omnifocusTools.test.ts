@@ -403,3 +403,23 @@ describe('concurrency', () => {
     for (const names of results) assert.deepEqual(names, expected);
   });
 });
+
+describe('omnifocus_remove_test_fixtures, run last because it removes the fixture', () => {
+  const countAllTasks = async () =>
+    (await callOk<{ total: number }>('omnifocus_list_tasks', { availability: 'any', limit: 1 })).total;
+  const noneRemoved = { folders: 0, projects: 0, tasks: 0, tags: 0 };
+
+  test('removes every fixture object and nothing else', async () => {
+    const tasksBefore = await countAllTasks();
+    const { removed } = await callOk<{ removed: typeof noneRemoved }>('omnifocus_remove_test_fixtures');
+    assert.deepEqual(removed, { folders: 2, projects: fixtureProjectCount(), tasks: everyTask().length, tags: 2 });
+    assert.deepEqual(await fixtureTaskNames(), []);
+    assert.deepEqual(await fixtureProjects({ status: 'any' }), []);
+    assert.equal(await countAllTasks(), tasksBefore - everyTask().length);
+  });
+
+  test('finds nothing to remove when called again', async () => {
+    const { removed } = await callOk<{ removed: typeof noneRemoved }>('omnifocus_remove_test_fixtures');
+    assert.deepEqual(removed, noneRemoved);
+  });
+});
