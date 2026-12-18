@@ -9,7 +9,9 @@
   },
   "scripts": {
     "start": "node src/stdio.ts",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "test": "node --test \"test/*.test.ts\"",
+    "test:build": "npm run build && MCP_SERVER_ENTRY=dist/stdio.js node --test \"test/*.test.ts\"",
     "test:omnifocus": "node --test \"test-omnifocus/*.test.ts\"",
     "typecheck": "tsc"
   },
@@ -21,5 +23,11 @@
     "@modelcontextprotocol/client": "^2.6.0",
     "@types/node": "^26.0.0",
     "typescript": "^7.1.2"
-  }
+  },
+  "bin": {
+    "omnifocus-mcp": "dist/stdio.js"
+  },
+  "files": [
+    "dist"
+  ]
 }

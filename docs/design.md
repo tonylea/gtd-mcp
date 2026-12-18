@@ -24,3 +24,8 @@ Decisions already made, with the reason for each. Change one only with the owner
 
 - **A small set of task-shaped tools in GTD terms**, with bounded output (default limits, lean fields) and stable ids. Reason: a full database dump overflows a model's context, and ids make follow-up calls unambiguous.
 - **`omnifocus_remove_test_fixtures` is not flagged destructive.** It deletes only objects whose names start with the test-fixture marker, which are only ever test resources, so it carries `destructiveHint: false`. Reason: an interrupted test run leaves the fixture in OmniFocus, it syncs to every device, and a device without this repo needs a way to clear it. The marker and the sweep live in `src/omnifocus/testFixtures.ts`; building the fixture stays in test support.
+
+## Build and install
+
+- **Development runs the TypeScript directly; the installed server runs compiled output.** `npm run build` compiles `src/` to `dist/`, and the `omnifocus-mcp` command points at `dist/stdio.js`. Reason: Node does not strip types from files under `node_modules`, and a manual build means the installed server changes only when it is rebuilt, not on every edit.
+- **`npm run test:build` runs the contract tests against the built server**, so a broken build is caught before it is installed. Setting `MCP_SERVER_ENTRY` points either suite at any entry file.

@@ -1,9 +1,11 @@
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 
+const serverEntry = process.env.MCP_SERVER_ENTRY ?? 'src/stdio.ts';
+
 export async function connectToServer() {
   const client = new Client({ name: 'omnifocus-mcp-test', version: '0.0.0' });
-  await client.connect(new StdioClientTransport({ command: 'node', args: ['src/stdio.ts'] }));
+  await client.connect(new StdioClientTransport({ command: 'node', args: [serverEntry] }));
   return client;
 }
 
