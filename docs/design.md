@@ -1,0 +1,25 @@
+# Design decisions
+
+Decisions already made, with the reason for each. Change one only with the owner's agreement, and update this file when you do.
+
+## Shape of the server
+
+- **Backends as modules.** Each backend registers its own prefixed tools (`omnifocus_*`, later `devonthink_*`) through the list in `src/server.ts`. Reason: the DEVONthink proxy arrives later as a second entry in that list, and cross-system tools can sit above both.
+- **Server construction is separate from transport.** Reason: stdio serves local use now; a Streamable HTTP entry point for the always-on Mac mini is added later against the same `buildServer()`.
+- **stdio only for now.** Reason: YAGNI. HTTP, and the token auth it needs, is built in the round that needs it.
+
+## Talking to OmniFocus
+
+- **Omni Automation through `osascript`.** One script per tool call, filtered and serialised inside OmniFocus, returned as JSON. Reason: it is the API Omni maintains, and one round trip per call keeps it fast.
+- **Arguments travel as JSON data.** They are never escaped into script source. Reason: other OmniFocus MCP servers that interpolate escaped strings have shipped injection bugs.
+- **One call at a time.** OmniFocus answers Apple Events on a single thread; concurrent calls produce `-1712` timeouts.
+- **Timeouts belong to AppleScript's `with timeout`.** The Node side never kills a running `osascript`. Reason: a killed call leaves a blocked queue inside OmniFocus that only restarting the app clears.
+- **Writes are never retried.** Reason: a timed-out write may have partly applied, so a retry can duplicate it.
+
+## Scale
+
+- **Sized for one caller.** The owner, at most alongside one scheduled Claude Desktop task. The in-process `SerialQueue` is all the concurrency control this needs: no cross-process lock, queue cap or cancellation.
+
+## Tools
+
+- **A small set of task-shaped tools in GTD terms**, with bounded output (default limits, lean fields) and stable ids. Reason: a full database dump overflows a model's context, and ids make follow-up calls unambiguous.
