@@ -30,3 +30,13 @@ Decisions already made, with the reason for each. Change one only with the owner
 - **Development runs the TypeScript directly; the installed server runs compiled output.** `npm run build` compiles `src/` to `dist/`, and the `omnifocus-mcp` command points at `dist/stdio.js`. Reason: Node does not strip types from files under `node_modules`, and a manual build means the installed server changes only when it is rebuilt, not on every edit.
 - **`npm run test:build` runs the contract tests against the built server**, so a broken build is caught before it is installed. Setting `MCP_SERVER_ENTRY` points either suite at any entry file.
 - **Distribution will be a Homebrew formula in the owner's own tap**, for install and update. Not built yet. A formula, not a cask, because this is a Node command-line tool and casks are aimed at prebuilt apps and binaries; the firm requirement is that it is the owner's tap. Reason it is recorded now: the server must never depend on running from a repo checkout.
+
+## Writes
+
+- **Commands and queries are separate programs** (`gtdCommands.ts`, `gtdQueries.ts`). A command returns only the id it wrote; the tool then reads that object back through the query side and returns it. Reason: the caller sees what OmniFocus saved, and the read shape is defined once.
+- **Validate everything, then mutate.** A command resolves every id and checks every rule before its first write, so a failed call changes nothing.
+- **No delete tools.** Tasks, projects and tags are dropped, never deleted. Reason: an LLM-driven delete cannot be undone, a drop can. Folder status exists in OmniFocus but is not exposed yet.
+- **Project type is one field**, `parallel`, `sequential` or `singleActions`, in reads and writes. Reason: OmniFocus stores two booleans whose both-true combination behaves inconsistently.
+- **Schemas are strict.** An unknown field is a validation error. Reason: with the default, a misspelt or retired field was silently dropped and the write went ahead without it.
+- **Marking reviewed sets the last review date to now** and lets OmniFocus compute the next one from the project's interval.
+- **The CI-safe test suite starts the server with a `PATH` that holds only Node**, so `osascript` cannot be found. Reason: a contract test whose input unexpectedly passed validation once created a real project in the owner's database.
