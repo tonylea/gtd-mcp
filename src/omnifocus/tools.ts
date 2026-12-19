@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { runGtdCommand, runGtdQuery } from './runInOmniFocus.ts';
+import { runGtdCommandThenRead, runGtdQuery } from './runInOmniFocus.ts';
 import { removeTestFixtures, TEST_FIXTURE_MARKER } from './testFixtures.ts';
 
 const limitField = z
@@ -202,16 +202,9 @@ const toToolResult = async (query: () => Promise<unknown>): Promise<ToolResult> 
   }
 };
 
-const toWrittenObject = (id: Promise<string>, readBack: (id: string) => Promise<unknown>) =>
-  toToolResult(async () => readBack(await id));
-
 export function registerOmniFocusTools(server: McpServer) {
   const readOnly = { readOnlyHint: true };
   const write = (idempotentHint: boolean) => ({ readOnlyHint: false, destructiveHint: false, idempotentHint });
-  const readTask = (id: string) => runGtdQuery('getTask', { id });
-  const readProject = (id: string) => runGtdQuery('getProject', { id });
-  const readFolder = (id: string) => runGtdQuery('getFolder', { id });
-  const readTag = (id: string) => runGtdQuery('getTag', { id });
 
   server.registerTool(
     'omnifocus_list_tasks',
@@ -309,7 +302,7 @@ export function registerOmniFocusTools(server: McpServer) {
       inputSchema: createTaskInput,
       annotations: write(false),
     },
-    (args) => toWrittenObject(runGtdCommand('createTask', args), readTask),
+    (args) => toToolResult(() => runGtdCommandThenRead('createTask', 'getTask', args)),
   );
 
   server.registerTool(
@@ -320,7 +313,7 @@ export function registerOmniFocusTools(server: McpServer) {
       inputSchema: updateTaskInput,
       annotations: write(true),
     },
-    (args) => toWrittenObject(runGtdCommand('updateTask', args), readTask),
+    (args) => toToolResult(() => runGtdCommandThenRead('updateTask', 'getTask', args)),
   );
 
   server.registerTool(
@@ -331,7 +324,7 @@ export function registerOmniFocusTools(server: McpServer) {
       inputSchema: taskIdInput,
       annotations: write(true),
     },
-    (args) => toWrittenObject(runGtdCommand('completeTask', args), readTask),
+    (args) => toToolResult(() => runGtdCommandThenRead('completeTask', 'getTask', args)),
   );
 
   server.registerTool(
@@ -342,7 +335,7 @@ export function registerOmniFocusTools(server: McpServer) {
       inputSchema: taskIdInput,
       annotations: write(true),
     },
-    (args) => toWrittenObject(runGtdCommand('dropTask', args), readTask),
+    (args) => toToolResult(() => runGtdCommandThenRead('dropTask', 'getTask', args)),
   );
 
   server.registerTool(
@@ -353,7 +346,7 @@ export function registerOmniFocusTools(server: McpServer) {
       inputSchema: taskIdInput,
       annotations: write(true),
     },
-    (args) => toWrittenObject(runGtdCommand('reopenTask', args), readTask),
+    (args) => toToolResult(() => runGtdCommandThenRead('reopenTask', 'getTask', args)),
   );
 
   server.registerTool(
@@ -364,7 +357,7 @@ export function registerOmniFocusTools(server: McpServer) {
       inputSchema: moveTaskInput,
       annotations: write(true),
     },
-    (args) => toWrittenObject(runGtdCommand('moveTask', args), readTask),
+    (args) => toToolResult(() => runGtdCommandThenRead('moveTask', 'getTask', args)),
   );
 
   server.registerTool(
@@ -375,7 +368,7 @@ export function registerOmniFocusTools(server: McpServer) {
       inputSchema: createProjectInput,
       annotations: write(false),
     },
-    (args) => toWrittenObject(runGtdCommand('createProject', args), readProject),
+    (args) => toToolResult(() => runGtdCommandThenRead('createProject', 'getProject', args)),
   );
 
   server.registerTool(
@@ -386,7 +379,7 @@ export function registerOmniFocusTools(server: McpServer) {
       inputSchema: updateProjectInput,
       annotations: write(true),
     },
-    (args) => toWrittenObject(runGtdCommand('updateProject', args), readProject),
+    (args) => toToolResult(() => runGtdCommandThenRead('updateProject', 'getProject', args)),
   );
 
   server.registerTool(
@@ -397,7 +390,7 @@ export function registerOmniFocusTools(server: McpServer) {
       inputSchema: createFolderInput,
       annotations: write(false),
     },
-    (args) => toWrittenObject(runGtdCommand('createFolder', args), readFolder),
+    (args) => toToolResult(() => runGtdCommandThenRead('createFolder', 'getFolder', args)),
   );
 
   server.registerTool(
@@ -408,7 +401,7 @@ export function registerOmniFocusTools(server: McpServer) {
       inputSchema: updateFolderInput,
       annotations: write(true),
     },
-    (args) => toWrittenObject(runGtdCommand('updateFolder', args), readFolder),
+    (args) => toToolResult(() => runGtdCommandThenRead('updateFolder', 'getFolder', args)),
   );
 
   server.registerTool(
@@ -419,7 +412,7 @@ export function registerOmniFocusTools(server: McpServer) {
       inputSchema: createTagInput,
       annotations: write(false),
     },
-    (args) => toWrittenObject(runGtdCommand('createTag', args), readTag),
+    (args) => toToolResult(() => runGtdCommandThenRead('createTag', 'getTag', args)),
   );
 
   server.registerTool(
@@ -430,7 +423,7 @@ export function registerOmniFocusTools(server: McpServer) {
       inputSchema: updateTagInput,
       annotations: write(true),
     },
-    (args) => toWrittenObject(runGtdCommand('updateTag', args), readTag),
+    (args) => toToolResult(() => runGtdCommandThenRead('updateTag', 'getTag', args)),
   );
 
   server.registerTool(

@@ -49,14 +49,17 @@ export function runProgramInOmniFocus<A extends unknown[], R>(program: (...args:
 
 type Program = () => Record<string, (...args: never[]) => unknown>;
 
+const memberCall = (program: Program, name: string, argumentList: string) =>
+  `(${program.toString()})()[${JSON.stringify(name)}](${argumentList})`;
+
+const spread = (args: unknown[]) => `...${JSON.stringify(args)}`;
+
 function runProgramMember<P extends Program, N extends keyof ReturnType<P> & string>(
   program: P,
   name: N,
   args: Parameters<ReturnType<P>[N]>,
 ): Promise<ReturnType<ReturnType<P>[N]>> {
-  return runExpression(`(${program.toString()})()[${JSON.stringify(name)}](...${JSON.stringify(args)})`) as Promise<
-    ReturnType<ReturnType<P>[N]>
-  >;
+  return runExpression(memberCall(program, name, spread(args))) as Promise<ReturnType<ReturnType<P>[N]>>;
 }
 
 export const runGtdQuery = <N extends keyof GtdQueries & string>(name: N, ...args: Parameters<GtdQueries[N]>) =>
@@ -64,3 +67,14 @@ export const runGtdQuery = <N extends keyof GtdQueries & string>(name: N, ...arg
 
 export const runGtdCommand = <N extends keyof GtdCommands & string>(name: N, ...args: Parameters<GtdCommands[N]>) =>
   runProgramMember(gtdCommandsRunInsideOmniFocus, name, args);
+
+type ReadBackQuery = 'getTask' | 'getProject' | 'getFolder' | 'getTag';
+
+export const runGtdCommandThenRead = <N extends keyof GtdCommands & string, Q extends ReadBackQuery>(
+  command: N,
+  readBack: Q,
+  ...args: Parameters<GtdCommands[N]>
+) => {
+  const writtenId = memberCall(gtdCommandsRunInsideOmniFocus, command, spread(args));
+  return runExpression(memberCall(gtdQueriesRunInsideOmniFocus, readBack, `{ id: ${writtenId} }`)) as Promise<ReturnType<GtdQueries[Q]>>;
+};
