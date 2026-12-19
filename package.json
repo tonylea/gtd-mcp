@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node src/stdio.ts",
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && chmod +x dist/stdio.js",
     "test": "node --test \"test/*.test.ts\"",
     "test:build": "npm run build && MCP_SERVER_ENTRY=dist/stdio.js node --test \"test/*.test.ts\"",
     "test:omnifocus": "node --test --test-concurrency=1 \"test-omnifocus/*.test.ts\"",

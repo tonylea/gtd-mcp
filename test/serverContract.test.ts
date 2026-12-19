@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { access, constants, readFile } from 'node:fs/promises';
 import { after, before, describe, test } from 'node:test';
 import type { Client } from '@modelcontextprotocol/client';
 import { TEST_FIXTURE_MARKER } from '../src/omnifocus/testFixtures.ts';
@@ -15,6 +15,14 @@ before(async () => {
 
 after(async () => {
   await client.close();
+});
+
+describe('the built server', () => {
+  test('its entry file is executable, so the installed command still starts after a rebuild', async (t) => {
+    const builtEntry = process.env.MCP_SERVER_ENTRY;
+    if (builtEntry === undefined) return t.skip('only the built server is installed as a command');
+    await access(builtEntry, constants.X_OK);
+  });
 });
 
 describe('tool catalogue', () => {
