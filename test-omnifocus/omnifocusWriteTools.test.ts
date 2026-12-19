@@ -4,6 +4,9 @@ import { callTool } from '../test/support/mcpClient.ts';
 import { runGtdCommand, runProgramInOmniFocus } from '../src/omnifocus/runInOmniFocus.ts';
 import { TEST_FIXTURE_MARKER } from '../src/omnifocus/testFixtures.ts';
 import type { Ref } from './support/fixture.ts';
+import { snapshotFixture } from './support/fixtureSnapshot.ts';
+import { buildScene, createdAs } from './support/scene.ts';
+import type { SceneStep } from './support/scene.ts';
 import { callOk, countUnmarkedTasks, useOmniFocusSession } from './support/omniFocusSession.ts';
 import type { FolderRow, ProjectDetail, ProjectSummary, TagSummary, TaskDetail, TaskSummary } from './support/omniFocusSession.ts';
 
@@ -70,6 +73,10 @@ const newProject = (args: Record<string, unknown> = {}) => call<ProjectDetail>('
 const newFolder = (args: Record<string, unknown> = {}) => call<FolderRow>('omnifocus_create_folder', { name: label('folder'), ...args });
 const newTag = (args: Record<string, unknown> = {}) => call<TagSummary>('omnifocus_create_tag', { name: label('tag'), ...args });
 
+const aProject = (as: string, args: Record<string, unknown> = {}): SceneStep => ({ as, create: 'Project', args: { name: label('project'), ...args } });
+const aTag = (as: string): SceneStep => ({ as, create: 'Tag', args: { name: label('tag') } });
+const aTask = (as: string, args: Record<string, unknown> = {}): SceneStep => ({ as, create: 'Task', args: { name: label('task'), ...args } });
+
 const getTask = (ref: { id: string }) => call<TaskDetail>('omnifocus_get_task', { id: ref.id });
 const getProject = (ref: { id: string }) => call<ProjectDetail>('omnifocus_get_project', { id: ref.id });
 const getFolder = (ref: { id: string }) => call<FolderRow>('omnifocus_get_folder', { id: ref.id });
@@ -110,17 +117,7 @@ const projectFacts = (project: ProjectDetail) => ({
   remainingTaskCount: project.remainingTaskCount,
 });
 
-const fixtureState = async (except: Ref[] = []) => {
-  const { fixture } = session;
-  const keep = <T extends { id: string }>(rows: T[], refs: Ref[]) =>
-    rows.filter((row) => refs.some((ref) => ref.id === row.id) && !except.some((ref) => ref.id === row.id)).sort((a, b) => a.id.localeCompare(b.id));
-  return {
-    tasks: keep((await listTasks({ search: fixture.prefix })).tasks, Object.values(fixture.tasks)),
-    projects: keep(await listProjects(), Object.values(fixture.projects)),
-    tags: keep(await call<TagSummary[]>('omnifocus_list_tags'), [fixture.tag, fixture.childTag]),
-    folders: keep(await call<FolderRow[]>('omnifocus_list_folders'), [fixture.folder, fixture.nestedFolder]),
-  };
-};
+const fixtureState = (except: Ref[] = []) => snapshotFixture(session.fixture, except);
 
 const leavingFixtureUntouched = async <T>(action: () => Promise<T>, except: Ref[] = []) => {
   const before = await fixtureState(except);
@@ -136,6 +133,16 @@ const assertTaskUnchanged = async (before: TaskDetail) => assert.deepEqual(witho
 const assertResponseMatchesRead = async (response: TaskDetail) => assert.deepEqual(await getTask(response), response);
 
 const countTasksNamed = async (name: string) => (await listTasks({ search: name })).total;
+
+describe('the neighbour check used by these tests', () => {
+  test('fails when a fixture object changes, and passes again once it is restored', async () => {
+    const bystander = session.fixture.tasks.futureDue;
+    const flagBystander = (flagged: boolean) => call('omnifocus_update_task', { id: bystander.id, flagged });
+    await assert.rejects(leavingFixtureUntouched(() => flagBystander(true)), /neighbouring fixture objects changed/);
+    await flagBystander(false);
+    await leavingFixtureUntouched(async () => undefined);
+  });
+});
 
 describe('omnifocus_create_task', () => {
   test('with only a name it is captured in the inbox with every other field empty', async () => {
@@ -261,18 +268,27 @@ describe('omnifocus_create_task', () => {
 
 describe('omnifocus_update_task', () => {
   const makeSubject = async () => {
-    const project = await newProject();
-    const [tagA, tagB] = [await newTag(), await newTag()];
-    const subject = await newTask({
-      projectId: project.id,
-      note: 'original note',
-      flagged: true,
-      dueDate: DUE_INPUT,
-      deferDate: DEFER_INPUT,
-      estimatedMinutes: 30,
-      tagIds: [tagA.id],
-    });
-    const sibling = await newTask({ projectId: project.id, note: 'sibling note', flagged: true, dueDate: DUE_INPUT, tagIds: [tagA.id] });
+    const { project, tagA, tagB, subject, sibling } = await buildScene<{
+      project: ProjectDetail;
+      tagA: TagSummary;
+      tagB: TagSummary;
+      subject: TaskDetail;
+      sibling: TaskDetail;
+    }>([
+      aProject('project'),
+      aTag('tagA'),
+      aTag('tagB'),
+      aTask('subject', {
+        projectId: createdAs('project'),
+        note: 'original note',
+        flagged: true,
+        dueDate: DUE_INPUT,
+        deferDate: DEFER_INPUT,
+        estimatedMinutes: 30,
+        tagIds: [createdAs('tagA')],
+      }),
+      aTask('sibling', { projectId: createdAs('project'), note: 'sibling note', flagged: true, dueDate: DUE_INPUT, tagIds: [createdAs('tagA')] }),
+    ]);
     assert.deepEqual(taskFacts(subject), {
       name: subject.name,
       note: 'original note',
@@ -394,9 +410,11 @@ describe('omnifocus_update_task', () => {
 
 describe('omnifocus_complete_task, omnifocus_drop_task and omnifocus_reopen_task', () => {
   const makePair = async () => {
-    const project = await newProject();
-    const [subject, sibling] = [await newTask({ projectId: project.id, flagged: true }), await newTask({ projectId: project.id })];
-    return { project, subject, sibling };
+    return buildScene<{ project: ProjectDetail; subject: TaskDetail; sibling: TaskDetail }>([
+      aProject('project'),
+      aTask('subject', { projectId: createdAs('project'), flagged: true }),
+      aTask('sibling', { projectId: createdAs('project') }),
+    ]);
   };
 
   test('complete marks only that task completed, with a completion date', async () => {
@@ -491,11 +509,20 @@ describe('omnifocus_complete_task, omnifocus_drop_task and omnifocus_reopen_task
 
 describe('omnifocus_move_task', () => {
   const makeScene = async () => {
-    const [from, to] = [await newProject(), await newProject()];
-    const [tag] = [await newTag()];
-    const subject = await newTask({ projectId: from.id, note: 'keep me', flagged: true, dueDate: DUE_INPUT, estimatedMinutes: 15, tagIds: [tag.id] });
+    const { from, to, tag, subject, sibling } = await buildScene<{
+      from: ProjectDetail;
+      to: ProjectDetail;
+      tag: TagSummary;
+      subject: TaskDetail;
+      sibling: TaskDetail;
+    }>([
+      aProject('from'),
+      aProject('to'),
+      aTag('tag'),
+      aTask('subject', { projectId: createdAs('from'), note: 'keep me', flagged: true, dueDate: DUE_INPUT, estimatedMinutes: 15, tagIds: [createdAs('tag')] }),
+      aTask('sibling', { projectId: createdAs('from') }),
+    ]);
     assert.deepEqual([subject.note, subject.flagged, subject.dueDate, subject.estimatedMinutes, subject.tagNames], ['keep me', true, DUE_READ, 15, [tag.name]]);
-    const sibling = await newTask({ projectId: from.id });
     return { from, to, subject, sibling };
   };
 
@@ -656,8 +683,10 @@ describe('omnifocus_create_project', () => {
 
 describe('omnifocus_update_project', () => {
   const makeSubject = async () => {
-    const subject = await newProject({ note: 'original', type: 'sequential', folderId: session.fixture.folder.id, dueDate: PROJECT_DUE_INPUT, deferDate: DEFER_INPUT });
-    const sibling = await newProject({ note: 'sibling', type: 'sequential', dueDate: PROJECT_DUE_INPUT });
+    const { subject, sibling } = await buildScene<{ subject: ProjectDetail; sibling: ProjectDetail }>([
+      aProject('subject', { note: 'original', type: 'sequential', folderId: session.fixture.folder.id, dueDate: PROJECT_DUE_INPUT, deferDate: DEFER_INPUT }),
+      aProject('sibling', { note: 'sibling', type: 'sequential', dueDate: PROJECT_DUE_INPUT }),
+    ]);
     assert.deepEqual(
       [subject.note, subject.type, subject.folderPath, subject.dueDate, subject.deferDate],
       ['original', 'sequential', session.fixture.folder.name, PROJECT_DUE_READ, DEFER_READ],
@@ -704,8 +733,10 @@ describe('omnifocus_update_project', () => {
   for (const from of types) {
     for (const to of types) {
       test(`type ${from} to ${to}`, async () => {
-        const subject = await newProject({ type: from, note: 'stays' });
-        const sibling = await newProject({ type: from });
+        const { subject, sibling } = await buildScene<{ subject: ProjectDetail; sibling: ProjectDetail }>([
+          aProject('subject', { type: from, note: 'stays' }),
+          aProject('sibling', { type: from }),
+        ]);
         assert.deepEqual([subject.type, sibling.type, subject.note], [from, from, 'stays']);
         const updated = await call<ProjectDetail>('omnifocus_update_project', { id: subject.id, type: to });
         assert.deepEqual(projectFacts(updated), { ...projectFacts(subject), type: to });
