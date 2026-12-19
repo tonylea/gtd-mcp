@@ -1,5 +1,5 @@
 {
-  "name": "omnifocus-mcp",
+  "name": "gtd",
   "version": "0.1.0",
   "description": "MCP server for GTD in OmniFocus",
   "private": true,
@@ -25,7 +25,7 @@
     "typescript": "^7.1.2"
   },
   "bin": {
-    "omnifocus-mcp": "dist/stdio.js"
+    "gtd": "dist/stdio.js"
   },
   "files": [
     "dist"

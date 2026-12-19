@@ -17,6 +17,15 @@ after(async () => {
   await client.close();
 });
 
+describe('server identity', () => {
+  test('the server names itself gtd, and the package installs a gtd command', async () => {
+    assert.equal(client.getServerVersion()?.name, 'gtd');
+    const manifest = JSON.parse(await readFile('package.json', 'utf8')) as { name: string; bin: Record<string, string> };
+    assert.equal(manifest.name, 'gtd');
+    assert.deepEqual(Object.keys(manifest.bin), ['gtd']);
+  });
+});
+
 describe('the built server', () => {
   test('its entry file is executable, so the installed command still starts after a rebuild', async (t) => {
     const builtEntry = process.env.MCP_SERVER_ENTRY;

@@ -1,6 +1,6 @@
-# omnifocus-mcp
+# gtd
 
-An MCP server that lets Claude, or any MCP client, work with your OmniFocus database on a Mac. Omni Group does not ship one, so this fills the gap.
+An MCP server for running Getting Things Done from Claude, or any MCP client. Today it works with your OmniFocus database on a Mac; other systems will join it, which is why it is named for the method and its tools are prefixed by system (`omnifocus_*`). Omni Group does not ship one, so this fills the gap.
 
 It is personal and opinionated: the tools are shaped around Getting Things Done (inbox, next actions, contexts, weekly review) and not around mirroring OmniFocus's whole scripting API.
 
@@ -109,7 +109,7 @@ Each project carries a next review date. The review worklist comes from existing
 
 ```sh
 git clone <this repository>
-cd omnifocus-mcp
+cd <the cloned folder>
 npm install
 npm run build
 npm install -g .
@@ -120,7 +120,7 @@ The global install links to this checkout. After pulling changes, `npm run build
 Register it with Claude Code:
 
 ```sh
-claude mcp add --scope user omnifocus -- omnifocus-mcp
+claude mcp add --scope user gtd -- gtd
 ```
 
 Or with Claude Desktop, in `claude_desktop_config.json`:
@@ -128,8 +128,8 @@ Or with Claude Desktop, in `claude_desktop_config.json`:
 ```json
 {
   "mcpServers": {
-    "omnifocus": {
-      "command": "omnifocus-mcp"
+    "gtd": {
+      "command": "gtd"
     }
   }
 }

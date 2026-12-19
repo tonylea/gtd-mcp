@@ -6,7 +6,7 @@ const serverEntry = process.env.MCP_SERVER_ENTRY ?? 'src/stdio.ts';
 const pathHoldingOnlyNode = dirname(process.execPath);
 
 async function connect(environment?: Record<string, string>) {
-  const client = new Client({ name: 'omnifocus-mcp-test', version: '0.0.0' });
+  const client = new Client({ name: 'gtd-test', version: '0.0.0' });
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [serverEntry], env: environment }));
   return client;
 }

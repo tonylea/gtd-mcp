@@ -1,4 +1,4 @@
-# omnifocus-mcp
+# gtd
 
 A personal, opinionated MCP server: OmniFocus for GTD task and project management now, a DEVONthink proxy (PARA-filed supporting documents) as a later backend, served from an always-on Mac mini to other devices on the network.
 
