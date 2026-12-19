@@ -33,7 +33,7 @@ Decisions already made, with the reason for each. Change one only with the owner
 
 ## Writes
 
-- **Commands and queries are separate programs** (`gtdCommands.ts`, `gtdQueries.ts`). A command returns only the id it wrote; the tool then reads that object back through the query side and returns it. Reason: the caller sees what OmniFocus saved, and the read shape is defined once.
+- **Commands and queries are separate programs** (`gtdCommands.ts`, `gtdQueries.ts`). A command returns only the id it wrote; the tool reads that object back through the query side, in the same OmniFocus call, and returns it. Reason: the caller sees what OmniFocus saved, and the read shape is defined once.
 - **Validate everything, then mutate.** A command resolves every id and checks every rule before its first write, so a failed call changes nothing.
 - **No delete tools.** Tasks, projects and tags are dropped, never deleted. Reason: an LLM-driven delete cannot be undone, a drop can. Folder status exists in OmniFocus but is not exposed yet.
 - **Project type is one field**, `parallel`, `sequential` or `singleActions`, in reads and writes. Reason: OmniFocus stores two booleans whose both-true combination behaves inconsistently.
