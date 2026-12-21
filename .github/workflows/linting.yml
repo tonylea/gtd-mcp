@@ -1,0 +1,17 @@
+name: Linting
+
+on:
+  pull_request:
+
+jobs:
+  common:
+    uses: tonylea/ci-templates/.github/workflows/linting-common.yml@v2.1.0
+
+  linting:
+    needs: [common]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Every linting job passed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
