@@ -18,10 +18,11 @@ after(async () => {
 });
 
 describe('server identity', () => {
-  test('the server names itself gtd, and the package installs a gtd command', async () => {
+  test('the server names itself gtd at the package version, and the package installs a gtd command', async () => {
     assert.equal(client.getServerVersion()?.name, 'gtd');
-    const manifest = JSON.parse(await readFile('package.json', 'utf8')) as { name: string; bin: Record<string, string> };
+    const manifest = JSON.parse(await readFile('package.json', 'utf8')) as { name: string; version: string; bin: Record<string, string> };
     assert.equal(manifest.name, 'gtd');
+    assert.equal(client.getServerVersion()?.version, manifest.version, 'a release bumps package.json only, so the server reads its version from there');
     assert.deepEqual(Object.keys(manifest.bin), ['gtd']);
   });
 });
