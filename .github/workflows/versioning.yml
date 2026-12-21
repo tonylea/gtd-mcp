@@ -1,0 +1,23 @@
+name: Versioning
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release-as:
+        description: An exact version to release, such as 1.0.0. Empty releases by the commit types.
+        type: string
+        required: false
+        default: ""
+
+jobs:
+  release:
+    uses: tonylea/ci-templates/.github/workflows/versioning-common.yml@v2.1.0
+    permissions:
+      contents: write
+    with:
+      release-types: feat|fix|perf|revert
+      release-as: ${{ inputs.release-as }}
+    secrets:
+      release-deploy-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
