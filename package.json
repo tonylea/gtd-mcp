@@ -19,13 +19,15 @@
     "test:omnifocus": "node --test --test-concurrency=1 \"test-omnifocus/*.test.ts\"",
     "typecheck": "tsc",
     "prepare": "husky",
-    "release": "commit-and-tag-version"
+    "release": "commit-and-tag-version",
+    "lint": "biome ci"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.6.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
     "@modelcontextprotocol/client": "^2.6.0",

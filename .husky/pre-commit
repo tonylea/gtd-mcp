@@ -1,3 +1,4 @@
 npx markdownlint-cli2
 npx cspell lint "**"
 npx secretlint "**/*"
+npx biome check
