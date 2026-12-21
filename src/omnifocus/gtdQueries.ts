@@ -1,4 +1,14 @@
-import type { OmniFolder, OmniFolderClass, OmniProject, OmniProjectClass, OmniStatus, OmniTag, OmniTagClass, OmniTask, OmniTaskClass } from './omniAutomation.ts';
+import type {
+  OmniFolder,
+  OmniFolderClass,
+  OmniProject,
+  OmniProjectClass,
+  OmniStatus,
+  OmniTag,
+  OmniTagClass,
+  OmniTask,
+  OmniTaskClass,
+} from './omniAutomation.ts';
 
 declare const flattenedTasks: OmniTask[];
 declare const flattenedProjects: OmniProject[];
@@ -67,12 +77,7 @@ export function gtdQueriesRunInsideOmniFocus() {
     [Tag.Status.OnHold, 'onHold'],
     [Tag.Status.Dropped, 'dropped'],
   ]);
-  const availableTaskStatuses = new Set<OmniStatus>([
-    Task.Status.Available,
-    Task.Status.Next,
-    Task.Status.DueSoon,
-    Task.Status.Overdue,
-  ]);
+  const availableTaskStatuses = new Set<OmniStatus>([Task.Status.Available, Task.Status.Next, Task.Status.DueSoon, Task.Status.Overdue]);
 
   const isoOrNull = (date: Date | null) => (date ? date.toISOString() : null);
   const isActionable = (task: OmniTask) => task.project === null;
@@ -125,8 +130,7 @@ export function gtdQueriesRunInsideOmniFocus() {
     };
   };
 
-  const projectType = (project: OmniProject) =>
-    project.containsSingletonActions ? 'singleActions' : project.sequential ? 'sequential' : 'parallel';
+  const projectType = (project: OmniProject) => (project.containsSingletonActions ? 'singleActions' : project.sequential ? 'sequential' : 'parallel');
 
   const summariseProject = (project: OmniProject, counts: ReturnType<typeof taskCounts>) => ({
     id: project.id.primaryKey,
@@ -139,8 +143,7 @@ export function gtdQueriesRunInsideOmniFocus() {
     ...counts,
   });
 
-  const matchesText = (task: OmniTask, needle: string) =>
-    task.name.toLowerCase().includes(needle) || task.note.toLowerCase().includes(needle);
+  const matchesText = (task: OmniTask, needle: string) => task.name.toLowerCase().includes(needle) || task.note.toLowerCase().includes(needle);
 
   const listTasks = (filter: ListTasksFilter) => {
     const project = filter.projectId === undefined ? null : requireFound(Project.byIdentifier(filter.projectId), 'Project', filter.projectId);

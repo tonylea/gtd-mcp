@@ -4,12 +4,12 @@ import type {
   OmniInbox,
   OmniLibrary,
   OmniLibraryPosition,
-  OmniTag,
-  OmniTags,
-  OmniTagsPosition,
   OmniProject,
   OmniProjectClass,
+  OmniTag,
   OmniTagClass,
+  OmniTags,
+  OmniTagsPosition,
   OmniTask,
   OmniTaskClass,
   OmniTaskPosition,
@@ -176,11 +176,7 @@ export function gtdCommandsRunInsideOmniFocus() {
   const createTask = (args: CreateTaskArgs) => {
     requireAtMostOne([args.projectId, args.parentTaskId], 'Give either projectId or parentTaskId, not both');
     const position: OmniTaskPosition =
-      args.projectId !== undefined
-        ? requireProject(args.projectId)
-        : args.parentTaskId !== undefined
-          ? requireTask(args.parentTaskId)
-          : inbox.ending;
+      args.projectId !== undefined ? requireProject(args.projectId) : args.parentTaskId !== undefined ? requireTask(args.parentTaskId) : inbox.ending;
     const tags = requireTags(args.tagIds ?? []);
     const fieldValues = taskFieldValues(args);
 
@@ -243,8 +239,7 @@ export function gtdCommandsRunInsideOmniFocus() {
     if (parent !== null && isSameOrDescendantOf(parent, task)) {
       throw new Error(`Cannot move task ${args.id} under itself or one of its own subtasks: ${args.parentTaskId}`);
     }
-    const position: OmniTaskPosition =
-      parent ?? (args.projectId === undefined ? inbox.ending : requireProject(args.projectId));
+    const position: OmniTaskPosition = parent ?? (args.projectId === undefined ? inbox.ending : requireProject(args.projectId));
 
     moveTasks([task], position);
     return task.id.primaryKey;

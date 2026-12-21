@@ -90,19 +90,19 @@ export interface OmniProject {
 
 export interface OmniTaskClass {
   new (name: string, position: OmniTaskPosition): OmniTask;
-  Status: Record<"Available" | "Blocked" | "Completed" | "Dropped" | "DueSoon" | "Next" | "Overdue", OmniStatus>;
+  Status: Record<'Available' | 'Blocked' | 'Completed' | 'Dropped' | 'DueSoon' | 'Next' | 'Overdue', OmniStatus>;
   byIdentifier(id: string): OmniTask | null;
 }
 
 export interface OmniProjectClass {
   new (name: string, folder?: OmniFolder): OmniProject;
-  Status: Record<"Active" | "OnHold" | "Done" | "Dropped", OmniStatus>;
+  Status: Record<'Active' | 'OnHold' | 'Done' | 'Dropped', OmniStatus>;
   byIdentifier(id: string): OmniProject | null;
 }
 
 export interface OmniTagClass {
   new (name: string, parent?: OmniTag): OmniTag;
-  Status: Record<"Active" | "OnHold" | "Dropped", OmniStatus>;
+  Status: Record<'Active' | 'OnHold' | 'Dropped', OmniStatus>;
   byIdentifier(id: string): OmniTag | null;
 }
 

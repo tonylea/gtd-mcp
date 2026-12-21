@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { callTool } from '../test/support/mcpClient.ts';
-import { removeTestFixtures } from '../src/omnifocus/testFixtures.ts';
 import type { Fixture, Ref } from './support/fixture.ts';
-import { callOk as callOkWith, useOmniFocusSession } from './support/omniFocusSession.ts';
 import type { FolderRow, ProjectDetail, ProjectSummary, TagSummary, TaskDetail, TaskSummary } from './support/omniFocusSession.ts';
+import { callOk as callOkWith, useOmniFocusSession } from './support/omniFocusSession.ts';
 
-const HOSTILE_ID = 'x"\'`${process.exit(1)}\\\n</script>é\u{1F600}';
+const TEMPLATE_INJECTION = '$' + '{process.exit(1)}';
+const HOSTILE_ID = `x"'\`${TEMPLATE_INJECTION}\\\n</script>é\u{1F600}`;
 const BETWEEN_DUE_DATES = '2050-01-01T00:00:00Z';
 const AFTER_DUE_DATES = '2100-01-01T00:00:00Z';
 
@@ -34,8 +34,7 @@ const namesOf = (...refs: Ref[]) => refs.map((ref) => ref.name).sort();
 
 const taskRefs = () => session.fixture.tasks;
 const everyTask = () => Object.values(taskRefs());
-const allTaskNamesExcept = (...excluded: Ref[]) =>
-  namesOf(...everyTask().filter((task) => !excluded.some((other) => other.id === task.id)));
+const allTaskNamesExcept = (...excluded: Ref[]) => namesOf(...everyTask().filter((task) => !excluded.some((other) => other.id === task.id)));
 
 describe('omnifocus_list_tasks availability', () => {
   test('any returns every fixture task', async () => {
@@ -44,18 +43,12 @@ describe('omnifocus_list_tasks availability', () => {
 
   test('available returns exactly the actionable tasks', async () => {
     const t = taskRefs();
-    assert.deepEqual(
-      await fixtureTaskNames({ availability: 'available' }),
-      namesOf(t.inbox, t.flaggedOverdueNoted, t.futureDue, t.subOne, t.subTwo),
-    );
+    assert.deepEqual(await fixtureTaskNames({ availability: 'available' }), namesOf(t.inbox, t.flaggedOverdueNoted, t.futureDue, t.subOne, t.subTwo));
   });
 
   test('default availability is available', async () => {
     const t = taskRefs();
-    assert.deepEqual(
-      await fixtureTaskNames({ availability: undefined }),
-      namesOf(t.inbox, t.flaggedOverdueNoted, t.futureDue, t.subOne, t.subTwo),
-    );
+    assert.deepEqual(await fixtureTaskNames({ availability: undefined }), namesOf(t.inbox, t.flaggedOverdueNoted, t.futureDue, t.subOne, t.subTwo));
   });
 
   test('remaining adds blocked and deferred tasks but not completed or dropped', async () => {
@@ -117,13 +110,10 @@ describe('omnifocus_list_tasks filters', () => {
 
   test('tagId combined with availability available leaves out the completed task', async () => {
     const t = taskRefs();
-    assert.deepEqual(
-      await fixtureTaskNames({ tagId: session.fixture.tag.id, availability: 'available' }),
-      namesOf(t.flaggedOverdueNoted, t.subOne),
-    );
+    assert.deepEqual(await fixtureTaskNames({ tagId: session.fixture.tag.id, availability: 'available' }), namesOf(t.flaggedOverdueNoted, t.subOne));
   });
 
-  test('projectId returns exactly that project\'s tasks', async () => {
+  test("projectId returns exactly that project's tasks", async () => {
     const t = taskRefs();
     assert.deepEqual(
       await fixtureTaskNames({ projectId: session.fixture.projects.main.id }),
@@ -156,10 +146,7 @@ describe('omnifocus_list_tasks search', () => {
   });
 
   test('is case-insensitive for names and notes', async () => {
-    assert.deepEqual(
-      await fixtureTaskNames({ search: session.fixture.noteKeyword.toUpperCase() }),
-      namesOf(taskRefs().flaggedOverdueNoted),
-    );
+    assert.deepEqual(await fixtureTaskNames({ search: session.fixture.noteKeyword.toUpperCase() }), namesOf(taskRefs().flaggedOverdueNoted));
     assert.deepEqual(await fixtureTaskNames({ search: `${session.fixture.prefix} SUB ONE`.toUpperCase() }), namesOf(taskRefs().subOne));
   });
 
@@ -258,17 +245,11 @@ describe('omnifocus_list_projects', () => {
   const projectNames = (...keys: (keyof Fixture['projects'])[]) => namesOf(...keys.map((key) => session.fixture.projects[key]));
 
   test('status active returns the active fixture projects', async () => {
-    assert.deepEqual(
-      sortedNames(await fixtureProjects({ status: 'active' })),
-      projectNames('main', 'stalled', 'reviewPast', 'reviewFuture'),
-    );
+    assert.deepEqual(sortedNames(await fixtureProjects({ status: 'active' })), projectNames('main', 'stalled', 'reviewPast', 'reviewFuture'));
   });
 
   test('default status is active', async () => {
-    assert.deepEqual(
-      sortedNames(await fixtureProjects({})),
-      projectNames('main', 'stalled', 'reviewPast', 'reviewFuture'),
-    );
+    assert.deepEqual(sortedNames(await fixtureProjects({})), projectNames('main', 'stalled', 'reviewPast', 'reviewFuture'));
   });
 
   test('status onHold, done and dropped each return only their project', async () => {
@@ -285,17 +266,11 @@ describe('omnifocus_list_projects', () => {
   });
 
   test('stalled true returns active projects without an available task', async () => {
-    assert.deepEqual(
-      sortedNames(await fixtureProjects({ status: 'any', stalled: true })),
-      projectNames('stalled', 'reviewPast', 'reviewFuture'),
-    );
+    assert.deepEqual(sortedNames(await fixtureProjects({ status: 'any', stalled: true })), projectNames('stalled', 'reviewPast', 'reviewFuture'));
   });
 
   test('stalled false returns every project that is not stalled', async () => {
-    assert.deepEqual(
-      sortedNames(await fixtureProjects({ status: 'any', stalled: false })),
-      projectNames('main', 'onHold', 'dropped', 'done'),
-    );
+    assert.deepEqual(sortedNames(await fixtureProjects({ status: 'any', stalled: false })), projectNames('main', 'onHold', 'dropped', 'done'));
   });
 
   test('reviewDue true keeps the past review and drops the future review', async () => {
@@ -365,7 +340,10 @@ describe('omnifocus_get_folder', () => {
   test('returns the same row as the folder list', async () => {
     const folders = await callOk<FolderRow[]>('omnifocus_list_folders');
     for (const ref of [session.fixture.folder, session.fixture.nestedFolder]) {
-      assert.deepEqual(await callOk<FolderRow>('omnifocus_get_folder', { id: ref.id }), folders.find((folder) => folder.id === ref.id));
+      assert.deepEqual(
+        await callOk<FolderRow>('omnifocus_get_folder', { id: ref.id }),
+        folders.find((folder) => folder.id === ref.id),
+      );
     }
   });
 
@@ -380,7 +358,10 @@ describe('omnifocus_get_tag', () => {
   test('returns the same row as the tag list, for a parent and a child tag', async () => {
     const tags = await callOk<TagSummary[]>('omnifocus_list_tags');
     for (const ref of [session.fixture.tag, session.fixture.childTag]) {
-      assert.deepEqual(await callOk<TagSummary>('omnifocus_get_tag', { id: ref.id }), tags.find((tag) => tag.id === ref.id));
+      assert.deepEqual(
+        await callOk<TagSummary>('omnifocus_get_tag', { id: ref.id }),
+        tags.find((tag) => tag.id === ref.id),
+      );
     }
   });
 
@@ -398,7 +379,11 @@ describe('omnifocus_get_project', () => {
     const projects = await fixtureProjects({ status: 'any' });
     for (const ref of Object.values(session.fixture.projects)) {
       const { note, deferDate, lastReviewDate, ...summary } = await getProject(ref);
-      assert.deepEqual(summary, projects.find((project) => project.id === ref.id), ref.name);
+      assert.deepEqual(
+        summary,
+        projects.find((project) => project.id === ref.id),
+        ref.name,
+      );
       assert.equal(note, '');
       assert.equal(deferDate, null);
       assert.equal(typeof lastReviewDate, 'string');
@@ -439,8 +424,7 @@ describe('concurrency', () => {
 });
 
 describe('omnifocus_remove_test_fixtures, run last because it removes the fixture', () => {
-  const countAllTasks = async () =>
-    (await callOk<{ total: number }>('omnifocus_list_tasks', { availability: 'any', limit: 1 })).total;
+  const countAllTasks = async () => (await callOk<{ total: number }>('omnifocus_list_tasks', { availability: 'any', limit: 1 })).total;
   const noneRemoved = { folders: 0, projects: 0, tasks: 0, tags: 0 };
 
   test('removes every fixture object and nothing else', async () => {

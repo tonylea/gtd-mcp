@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { after, before } from 'node:test';
 import type { Client } from '@modelcontextprotocol/client';
-import { callTool, connectToServer } from '../../test/support/mcpClient.ts';
 import { removeTestFixtures, TEST_FIXTURE_MARKER } from '../../src/omnifocus/testFixtures.ts';
-import { createFixture } from './fixture.ts';
+import { callTool, connectToServer } from '../../test/support/mcpClient.ts';
 import type { Fixture } from './fixture.ts';
+import { createFixture } from './fixture.ts';
 
 export interface TaskSummary {
   id: string;

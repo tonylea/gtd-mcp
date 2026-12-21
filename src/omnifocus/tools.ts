@@ -19,10 +19,16 @@ const listTasksInput = z.strictObject({
       'Which tasks count. "available" (default) is the next-actions view: tasks you can act on right now (not blocked, not deferred, not done). "remaining" is everything not completed or dropped, including blocked and deferred. "completed", "dropped" or "any" for history and audits.',
     ),
   inbox: z.boolean().optional().describe('true: only unprocessed inbox items awaiting clarification. false: only tasks already filed in a project.'),
-  flagged: z.boolean().optional().describe('true: only flagged tasks, the user\'s hot list of priorities.'),
+  flagged: z.boolean().optional().describe("true: only flagged tasks, the user's hot list of priorities."),
   projectId: z.string().optional().describe('Only tasks inside this project (id from omnifocus_list_projects). Fails if the project does not exist.'),
-  tagId: z.string().optional().describe('Only tasks carrying this tag or context (id from omnifocus_list_tags), e.g. an @computer or @errands context. Fails if the tag does not exist.'),
-  dueBefore: z.iso.datetime({ offset: true }).optional().describe('Only tasks with a due date strictly before this ISO 8601 timestamp, e.g. 2026-12-31T00:00:00Z. Use for overdue and this-week views.'),
+  tagId: z
+    .string()
+    .optional()
+    .describe('Only tasks carrying this tag or context (id from omnifocus_list_tags), e.g. an @computer or @errands context. Fails if the tag does not exist.'),
+  dueBefore: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe('Only tasks with a due date strictly before this ISO 8601 timestamp, e.g. 2026-12-31T00:00:00Z. Use for overdue and this-week views.'),
   search: z.string().optional().describe('Case-insensitive text to find in a task name or note.'),
   limit: limitField,
 });
@@ -55,12 +61,19 @@ const emptyInput = z.strictObject({});
 
 const isoDate = z.iso.datetime({ offset: true });
 
-const taskNameField = z.string().min(1).describe('The task title. Write it as a concrete next action starting with a verb, e.g. "Call the plumber about the leak".');
+const taskNameField = z
+  .string()
+  .min(1)
+  .describe('The task title. Write it as a concrete next action starting with a verb, e.g. "Call the plumber about the leak".');
 const taskNoteField = z.string().describe('Free-text notes and reference material for the task. An empty string clears the note.');
-const flaggedField = z.boolean().describe('true: flag the task as a priority on the user\'s hot list. false: unflag it.');
+const flaggedField = z.boolean().describe("true: flag the task as a priority on the user's hot list. false: unflag it.");
 const estimateField = z.number().int().positive().describe('Time the task should take, in whole minutes.');
-const dueDateField = isoDate.describe('Hard deadline as an ISO 8601 timestamp with offset, e.g. 2026-12-31T17:00:00+00:00. Only for things that truly must happen by then.');
-const deferDateField = isoDate.describe('Date before which the task is not actionable (tickler), as an ISO 8601 timestamp with offset. The task stays blocked until then.');
+const dueDateField = isoDate.describe(
+  'Hard deadline as an ISO 8601 timestamp with offset, e.g. 2026-12-31T17:00:00+00:00. Only for things that truly must happen by then.',
+);
+const deferDateField = isoDate.describe(
+  'Date before which the task is not actionable (tickler), as an ISO 8601 timestamp with offset. The task stays blocked until then.',
+);
 const tagIdsDescription = 'Tag or context ids from omnifocus_list_tags';
 const taskIdDescription = 'Task id as returned by omnifocus_list_tasks or by an earlier write tool.';
 const projectIdDescription = 'Project id from omnifocus_list_projects.';
@@ -77,8 +90,18 @@ const createTaskInput = z
     deferDate: deferDateField.optional(),
     estimatedMinutes: estimateField.optional(),
     tagIds: z.array(z.string()).optional().describe(`${tagIdsDescription}, to apply to the new task. Fails if any does not exist.`),
-    projectId: z.string().optional().describe(`${projectIdDescription} The task is filed as an action in this project. Give at most one of projectId and parentTaskId; give neither to capture the task in the inbox for later clarifying.`),
-    parentTaskId: z.string().optional().describe(`${taskIdDescription} The new task becomes a subtask of this one. Give at most one of projectId and parentTaskId; give neither to capture the task in the inbox for later clarifying.`),
+    projectId: z
+      .string()
+      .optional()
+      .describe(
+        `${projectIdDescription} The task is filed as an action in this project. Give at most one of projectId and parentTaskId; give neither to capture the task in the inbox for later clarifying.`,
+      ),
+    parentTaskId: z
+      .string()
+      .optional()
+      .describe(
+        `${taskIdDescription} The new task becomes a subtask of this one. Give at most one of projectId and parentTaskId; give neither to capture the task in the inbox for later clarifying.`,
+      ),
   })
   .refine((args) => args.projectId === undefined || args.parentTaskId === undefined, {
     error: 'Give either projectId or parentTaskId, not both',
@@ -91,9 +114,18 @@ const updateTaskInput = z
     name: taskNameField.optional(),
     note: taskNoteField.optional(),
     flagged: flaggedField.optional(),
-    dueDate: dueDateField.nullable().optional().describe('New deadline as an ISO 8601 timestamp with offset, or null to remove the deadline. Omit to leave it unchanged.'),
-    deferDate: deferDateField.nullable().optional().describe('New defer date as an ISO 8601 timestamp with offset, or null to make the task actionable now. Omit to leave it unchanged.'),
-    estimatedMinutes: estimateField.nullable().optional().describe('New estimate in whole minutes, or null to remove the estimate. Omit to leave it unchanged.'),
+    dueDate: dueDateField
+      .nullable()
+      .optional()
+      .describe('New deadline as an ISO 8601 timestamp with offset, or null to remove the deadline. Omit to leave it unchanged.'),
+    deferDate: deferDateField
+      .nullable()
+      .optional()
+      .describe('New defer date as an ISO 8601 timestamp with offset, or null to make the task actionable now. Omit to leave it unchanged.'),
+    estimatedMinutes: estimateField
+      .nullable()
+      .optional()
+      .describe('New estimate in whole minutes, or null to remove the estimate. Omit to leave it unchanged.'),
     addTagIds: z.array(z.string()).min(1).optional().describe(`${tagIdsDescription}, to add. Tags the task already has are kept either way.`),
     removeTagIds: z.array(z.string()).min(1).optional().describe(`${tagIdsDescription}, to remove from the task.`),
   })
@@ -113,7 +145,13 @@ const updateFolderInput = z
   .strictObject({
     id: z.string().describe('Folder id from omnifocus_list_folders.'),
     name: z.string().min(1).optional().describe('New folder title.'),
-    parentFolderId: z.string().nullable().optional().describe('Folder id to move this folder into, or null to move it to the top level. Fails if that is the folder itself or one of its own subfolders. Omit to leave it where it is.'),
+    parentFolderId: z
+      .string()
+      .nullable()
+      .optional()
+      .describe(
+        'Folder id to move this folder into, or null to move it to the top level. Fails if that is the folder itself or one of its own subfolders. Omit to leave it where it is.',
+      ),
   })
   .describe('Fields that are omitted are left untouched. At least one field besides id is required.')
   .refine(hasChangeBesidesId, NO_CHANGE_ISSUE);
@@ -127,7 +165,13 @@ const updateTagInput = z
   .strictObject({
     id: z.string().describe('Tag id from omnifocus_list_tags.'),
     name: z.string().min(1).optional().describe('New tag title.'),
-    parentTagId: z.string().nullable().optional().describe('Tag id to nest this tag under, or null to move it to the top level. Fails if that is the tag itself or one of its own child tags. Omit to leave it where it is.'),
+    parentTagId: z
+      .string()
+      .nullable()
+      .optional()
+      .describe(
+        'Tag id to nest this tag under, or null to move it to the top level. Fails if that is the tag itself or one of its own child tags. Omit to leave it where it is.',
+      ),
     status: z
       .enum(['active', 'onHold', 'dropped'])
       .optional()
@@ -142,7 +186,10 @@ const moveTaskInput = z
   .strictObject({
     id: z.string().describe(taskIdDescription),
     projectId: z.string().optional().describe(`${projectIdDescription} File the task as an action in this project.`),
-    parentTaskId: z.string().optional().describe(`${taskIdDescription} Make the task a subtask of this one. Fails if that task is the moved task or one of its own subtasks.`),
+    parentTaskId: z
+      .string()
+      .optional()
+      .describe(`${taskIdDescription} Make the task a subtask of this one. Fails if that task is the moved task or one of its own subtasks.`),
     inbox: z.literal(true).optional().describe('true: send the task back to the inbox, to be clarified again.'),
   })
   .describe('Give exactly one destination: projectId, parentTaskId or inbox.')
@@ -160,15 +207,14 @@ const projectTypeField = z
   );
 const folderIdDescription = 'Folder id from omnifocus_list_folders, typically an area of responsibility.';
 
-const createProjectInput = z
-  .strictObject({
-    name: projectNameField,
-    note: projectNoteField.optional(),
-    folderId: z.string().optional().describe(`${folderIdDescription} Omit to create the project at the top level. Fails if the folder does not exist.`),
-    type: projectTypeField.optional().describe(`${projectTypeField.description} Defaults to parallel.`),
-    dueDate: dueDateField.optional(),
-    deferDate: deferDateField.optional(),
-  });
+const createProjectInput = z.strictObject({
+  name: projectNameField,
+  note: projectNoteField.optional(),
+  folderId: z.string().optional().describe(`${folderIdDescription} Omit to create the project at the top level. Fails if the folder does not exist.`),
+  type: projectTypeField.optional().describe(`${projectTypeField.description} Defaults to parallel.`),
+  dueDate: dueDateField.optional(),
+  deferDate: deferDateField.optional(),
+});
 
 const updateProjectInput = z
   .strictObject({
@@ -180,13 +226,27 @@ const updateProjectInput = z
       .optional()
       .describe('"active" is live work, "onHold" is someday/maybe or paused, "done" is finished, "dropped" is abandoned.'),
     type: projectTypeField.optional(),
-    folderId: z.string().nullable().optional().describe(`${folderIdDescription} Moves the project into that folder, or null to move it to the top level. Omit to leave it where it is. Fails if the folder does not exist.`),
-    dueDate: dueDateField.nullable().optional().describe('New deadline as an ISO 8601 timestamp with offset, or null to remove it. Omit to leave it unchanged.'),
-    deferDate: deferDateField.nullable().optional().describe('New defer date as an ISO 8601 timestamp with offset, or null to remove it. Omit to leave it unchanged.'),
+    folderId: z
+      .string()
+      .nullable()
+      .optional()
+      .describe(
+        `${folderIdDescription} Moves the project into that folder, or null to move it to the top level. Omit to leave it where it is. Fails if the folder does not exist.`,
+      ),
+    dueDate: dueDateField
+      .nullable()
+      .optional()
+      .describe('New deadline as an ISO 8601 timestamp with offset, or null to remove it. Omit to leave it unchanged.'),
+    deferDate: deferDateField
+      .nullable()
+      .optional()
+      .describe('New defer date as an ISO 8601 timestamp with offset, or null to remove it. Omit to leave it unchanged.'),
     markReviewed: z
       .literal(true)
       .optional()
-      .describe('true: record that the project was reviewed now (the GTD weekly review) and move its next review date forward by the project\'s own review interval.'),
+      .describe(
+        "true: record that the project was reviewed now (the GTD weekly review) and move its next review date forward by the project's own review interval.",
+      ),
   })
   .describe('Fields that are omitted are left untouched. At least one field besides id is required.')
   .refine(hasChangeBesidesId, NO_CHANGE_ISSUE);
@@ -254,7 +314,8 @@ export function registerOmniFocusTools(server: McpServer) {
     'omnifocus_list_folders',
     {
       title: 'List OmniFocus folders',
-      description: 'List every folder (areas of responsibility that group projects) with its id and full path from the top, to choose a home for a new project.',
+      description:
+        'List every folder (areas of responsibility that group projects) with its id and full path from the top, to choose a home for a new project.',
       inputSchema: emptyInput,
       annotations: readOnly,
     },
@@ -298,7 +359,8 @@ export function registerOmniFocusTools(server: McpServer) {
     'omnifocus_create_task',
     {
       title: 'Create an OmniFocus task',
-      description: 'Capture a new task. With no projectId or parentTaskId it lands in the inbox (GTD capture, to be clarified later). Returns the task as OmniFocus now reports it.',
+      description:
+        'Capture a new task. With no projectId or parentTaskId it lands in the inbox (GTD capture, to be clarified later). Returns the task as OmniFocus now reports it.',
       inputSchema: createTaskInput,
       annotations: write(false),
     },
@@ -309,7 +371,8 @@ export function registerOmniFocusTools(server: McpServer) {
     'omnifocus_update_task',
     {
       title: 'Update an OmniFocus task',
-      description: 'Change a task\'s name, note, flag, dates, estimate or tags. Only the fields you supply change. Returns the task as OmniFocus now reports it.',
+      description:
+        "Change a task's name, note, flag, dates, estimate or tags. Only the fields you supply change. Returns the task as OmniFocus now reports it.",
       inputSchema: updateTaskInput,
       annotations: write(true),
     },
@@ -331,7 +394,8 @@ export function registerOmniFocusTools(server: McpServer) {
     'omnifocus_drop_task',
     {
       title: 'Drop an OmniFocus task',
-      description: 'Drop a task that will not be done (removes it from the active lists but keeps it in history). This is the way to get rid of a task; nothing is deleted. Returns the task as OmniFocus now reports it.',
+      description:
+        'Drop a task that will not be done (removes it from the active lists but keeps it in history). This is the way to get rid of a task; nothing is deleted. Returns the task as OmniFocus now reports it.',
       inputSchema: taskIdInput,
       annotations: write(true),
     },
@@ -342,7 +406,8 @@ export function registerOmniFocusTools(server: McpServer) {
     'omnifocus_reopen_task',
     {
       title: 'Reopen an OmniFocus task',
-      description: 'Return a completed or dropped task to active. A task that is already active is left unchanged. Returns the task as OmniFocus now reports it.',
+      description:
+        'Return a completed or dropped task to active. A task that is already active is left unchanged. Returns the task as OmniFocus now reports it.',
       inputSchema: taskIdInput,
       annotations: write(true),
     },
@@ -375,7 +440,8 @@ export function registerOmniFocusTools(server: McpServer) {
     'omnifocus_update_project',
     {
       title: 'Update an OmniFocus project',
-      description: 'Change a project\'s name, note, status, type (parallel, sequential or single-actions), folder or dates, or mark it reviewed for the GTD weekly review. Only the fields you supply change. Returns the project as OmniFocus now reports it.',
+      description:
+        "Change a project's name, note, status, type (parallel, sequential or single-actions), folder or dates, or mark it reviewed for the GTD weekly review. Only the fields you supply change. Returns the project as OmniFocus now reports it.",
       inputSchema: updateProjectInput,
       annotations: write(true),
     },
@@ -397,7 +463,8 @@ export function registerOmniFocusTools(server: McpServer) {
     'omnifocus_update_folder',
     {
       title: 'Update an OmniFocus folder',
-      description: 'Rename a folder or move it into another folder or to the top level. Only the fields you supply change. Returns the folder as OmniFocus now reports it.',
+      description:
+        'Rename a folder or move it into another folder or to the top level. Only the fields you supply change. Returns the folder as OmniFocus now reports it.',
       inputSchema: updateFolderInput,
       annotations: write(true),
     },
@@ -419,7 +486,8 @@ export function registerOmniFocusTools(server: McpServer) {
     'omnifocus_update_tag',
     {
       title: 'Update an OmniFocus tag',
-      description: 'Rename a tag, nest it under another tag or move it to the top level, or change its status. Drop a tag to retire it; nothing is deleted. Only the fields you supply change. Returns the tag as OmniFocus now reports it.',
+      description:
+        'Rename a tag, nest it under another tag or move it to the top level, or change its status. Drop a tag to retire it; nothing is deleted. Only the fields you supply change. Returns the tag as OmniFocus now reports it.',
       inputSchema: updateTagInput,
       annotations: write(true),
     },

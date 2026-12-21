@@ -61,10 +61,7 @@ describe('tool catalogue', () => {
 
   test('lists exactly the known tools, each with a description', async () => {
     const { tools } = await client.listTools();
-    assert.deepEqual(
-      tools.map((tool) => tool.name).sort(),
-      [...readOnlyTools, ...idempotentWriteTools, ...creatingWriteTools, ...testFixtureTools].sort(),
-    );
+    assert.deepEqual(tools.map((tool) => tool.name).sort(), [...readOnlyTools, ...idempotentWriteTools, ...creatingWriteTools, ...testFixtureTools].sort());
     for (const tool of tools) assert.ok(tool.description && tool.description.length > 0, tool.name);
   });
 

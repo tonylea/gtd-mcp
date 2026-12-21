@@ -37,7 +37,10 @@ interface ScriptFolder extends Named {
 
 declare const inbox: { ending: unknown };
 declare const Folder: new (name: string, parent?: ScriptFolder) => ScriptFolder;
-declare const Project: (new (name: string, folder: ScriptFolder) => ScriptProject) & {
+declare const Project: (new (
+  name: string,
+  folder: ScriptFolder,
+) => ScriptProject) & {
   Status: { OnHold: unknown; Done: unknown; Dropped: unknown };
 };
 declare const Task: new (name: string, container: unknown) => ScriptTask;
@@ -67,16 +70,7 @@ export interface Fixture {
   childTag: Ref;
   estimatedMinutes: number;
   tasks: Record<
-    | 'flaggedOverdueNoted'
-    | 'futureDue'
-    | 'parent'
-    | 'subOne'
-    | 'subTwo'
-    | 'completed'
-    | 'dropped'
-    | 'deferred'
-    | 'stalledProjectDeferred'
-    | 'inbox',
+    'flaggedOverdueNoted' | 'futureDue' | 'parent' | 'subOne' | 'subTwo' | 'completed' | 'dropped' | 'deferred' | 'stalledProjectDeferred' | 'inbox',
     Ref
   >;
   projects: Record<'main' | 'stalled' | 'onHold' | 'dropped' | 'done' | 'reviewPast' | 'reviewFuture', Ref>;

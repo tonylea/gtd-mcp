@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { before, describe, test } from 'node:test';
-import { callTool } from '../test/support/mcpClient.ts';
 import { runGtdCommand, runProgramInOmniFocus } from '../src/omnifocus/runInOmniFocus.ts';
 import { TEST_FIXTURE_MARKER } from '../src/omnifocus/testFixtures.ts';
+import { callTool } from '../test/support/mcpClient.ts';
 import type { Ref } from './support/fixture.ts';
 import { snapshotFixture } from './support/fixtureSnapshot.ts';
-import { buildScene, createdAs } from './support/scene.ts';
-import type { SceneStep } from './support/scene.ts';
-import { callOk, countUnmarkedTasks, useOmniFocusSession } from './support/omniFocusSession.ts';
 import type { FolderRow, ProjectDetail, ProjectSummary, TagSummary, TaskDetail, TaskSummary } from './support/omniFocusSession.ts';
+import { callOk, countUnmarkedTasks, useOmniFocusSession } from './support/omniFocusSession.ts';
+import type { SceneStep } from './support/scene.ts';
+import { buildScene, createdAs } from './support/scene.ts';
 
 interface ScriptReviewable {
   name: string;
@@ -96,7 +96,6 @@ const listTags = () => call<TagSummary[]>('omnifocus_list_tags');
 const listTasks = (filter: Record<string, unknown>) =>
   call<{ total: number; tasks: TaskSummary[] }>('omnifocus_list_tasks', { availability: 'any', limit: 500, ...filter });
 const taskIdsIn = async (filter: Record<string, unknown>) => (await listTasks(filter)).tasks.map((task) => task.id).sort();
-const idsOf = (...refs: { id: string }[]) => refs.map((ref) => ref.id).sort();
 const rowFor = <T extends { id: string }>(rows: T[], ref: { id: string }) => rows.find((row) => row.id === ref.id);
 
 const listProjects = async (filter: Record<string, unknown> = {}) =>
@@ -178,7 +177,10 @@ describe('the neighbour check used by these tests', () => {
   test('fails when a fixture object changes, and passes again once it is restored', async () => {
     const bystander = session.fixture.tasks.futureDue;
     const flagBystander = (flagged: boolean) => call('omnifocus_update_task', { id: bystander.id, flagged });
-    await assert.rejects(leavingFixtureUntouched(() => flagBystander(true)), /neighbouring fixture objects changed/);
+    await assert.rejects(
+      leavingFixtureUntouched(() => flagBystander(true)),
+      /neighbouring fixture objects changed/,
+    );
     await flagBystander(false);
     await leavingFixtureUntouched(async () => undefined);
   });
@@ -245,11 +247,15 @@ describe('omnifocus_create_task', () => {
     assert.equal(created.projectName, project.name);
     assert.equal(created.status, 'blocked');
     await assertResponseMatchesRead(created);
-    assert.deepEqual(await taskIdsIn({ tagId: tagTwo.id, flagged: true, projectId: project.id }), [created.id], 'listed under its tag, as flagged, in its project');
+    assert.deepEqual(
+      await taskIdsIn({ tagId: tagTwo.id, flagged: true, projectId: project.id }),
+      [created.id],
+      'listed under its tag, as flagged, in its project',
+    );
     await assertTaskUnchanged(sibling);
   });
 
-  test('parentTaskId makes a subtask in the parent\'s project, and under an inbox task it stays in the inbox', async () => {
+  test("parentTaskId makes a subtask in the parent's project, and under an inbox task it stays in the inbox", async () => {
     const { project, parent, inboxParent } = scene;
     const child = await newTask({ parentTaskId: parent.id });
     const inboxChild = await newTask({ parentTaskId: inboxParent.id });
@@ -257,7 +263,10 @@ describe('omnifocus_create_task', () => {
     assert.deepEqual([inboxChild.parentTaskId, inboxChild.projectId], [inboxParent.id, null], 'subtask of an inbox task');
     const parentAfter = await getTask(parent);
     assert.equal(parentAfter.hasChildren, true);
-    assert.deepEqual(parentAfter.children.map((row) => row.id), [child.id]);
+    assert.deepEqual(
+      parentAfter.children.map((row) => row.id),
+      [child.id],
+    );
   });
 
   test('rejected calls name the id and create nothing', async () => {
@@ -268,10 +277,7 @@ describe('omnifocus_create_task', () => {
     await expectError('omnifocus_create_task', { name, projectId: project.id, tagIds: ['no-such-tag'] }, /Tag not found: no-such-tag/);
     await expectError('omnifocus_create_task', { name, projectId: project.id, flagged: true, tagIds: ['no-such-tag'] }, /Tag not found/);
     await expectError('omnifocus_create_task', { name, parentTaskId: project.id }, new RegExp(`Task not found: ${project.id}`));
-    await assert.rejects(
-      runGtdCommand('createTask', { name, projectId: project.id, parentTaskId: parent.id }),
-      /either projectId or parentTaskId, not both/,
-    );
+    await assert.rejects(runGtdCommand('createTask', { name, projectId: project.id, parentTaskId: parent.id }), /either projectId or parentTaskId, not both/);
     assert.equal(await countTasksNamed(name), 0, 'a rejected call created a task');
   });
 
@@ -367,7 +373,11 @@ describe('omnifocus_update_task', () => {
   test('null clears the due date, the defer date and the estimate, and an empty note clears the note, all in one call', async () => {
     const { clearable } = scene;
     const updated = await call<TaskDetail>('omnifocus_update_task', { id: clearable.id, dueDate: null, deferDate: null, estimatedMinutes: null, note: '' });
-    assert.deepEqual(taskFacts(updated), { ...taskFacts(clearable), note: '', dueDate: null, deferDate: null, estimatedMinutes: null }, 'after clearing with null');
+    assert.deepEqual(
+      taskFacts(updated),
+      { ...taskFacts(clearable), note: '', dueDate: null, deferDate: null, estimatedMinutes: null },
+      'after clearing with null',
+    );
     assert.ok(isActive(updated.status), `clearing the defer date makes the blocked task active, got ${updated.status}`);
   });
 
@@ -553,7 +563,10 @@ describe('omnifocus_move_task', () => {
 
     const underParent = await move(subject.id, { parentTaskId: parent.id });
     assert.deepEqual(taskFacts(underParent), { ...facts, projectId: from.id, parentTaskId: parent.id }, 'after moving under a parent task');
-    assert.deepEqual((await getTask(parent)).children.map((row) => row.id), [subject.id]);
+    assert.deepEqual(
+      (await getTask(parent)).children.map((row) => row.id),
+      [subject.id],
+    );
 
     const inInbox = await move(subject.id, { inbox: true });
     assert.deepEqual(taskFacts(inInbox), { ...facts, projectId: null, parentTaskId: null, inInbox: true }, 'after moving to the inbox');
@@ -627,7 +640,10 @@ describe('omnifocus_create_project', () => {
     const name = label('never-created');
     await expectError('omnifocus_create_project', { name, folderId: 'no-such-folder' }, /Folder not found: no-such-folder/);
     await expectError('omnifocus_create_project', { name, folderId: session.fixture.projects.main.id }, /Folder not found/);
-    assert.deepEqual((await listProjects()).filter((project) => project.name === name), []);
+    assert.deepEqual(
+      (await listProjects()).filter((project) => project.name === name),
+      [],
+    );
   });
 
   assertFixtureUntouched();
@@ -736,7 +752,7 @@ describe('omnifocus_update_project', () => {
     }
   });
 
-  test('markReviewed takes projects off the review-due list and sets the next review by each project\'s own interval', async () => {
+  test("markReviewed takes projects off the review-due list and sets the next review by each project's own interval", async () => {
     const { reviewPast } = session.fixture.projects;
     const { reviewDays, reviewMonths } = scene;
     const PAST = '2020-01-01T00:00:00.000Z';
@@ -826,7 +842,7 @@ describe('omnifocus_create_folder and omnifocus_update_folder', () => {
     ]);
   });
 
-  test('create: a top-level folder\'s path is its name, a nested folder\'s path runs from the top, and the folder list shows it', async () => {
+  test("create: a top-level folder's path is its name, a nested folder's path runs from the top, and the folder list shows it", async () => {
     const top = await newFolder();
     const middle = await newFolder({ parentFolderId: top.id });
     const bottom = await newFolder({ parentFolderId: middle.id });

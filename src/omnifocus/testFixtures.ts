@@ -32,7 +32,7 @@ function removeMarkedObjectsRunInsideOmniFocus(marker: string, shortestSafeMarke
     deleteObject(object);
   };
   const deleteUntilNoneRemain = (findMarked: () => { name: string }[]) => {
-    for (let found = findMarked(); found.length > 0; found = findMarked()) deleteMarked(found[0]!);
+    for (let [next] = findMarked(); next !== undefined; [next] = findMarked()) deleteMarked(next);
   };
 
   const removed = countMarked();
@@ -48,5 +48,4 @@ function removeMarkedObjectsRunInsideOmniFocus(marker: string, shortestSafeMarke
   return { removed };
 }
 
-export const removeTestFixtures = () =>
-  runProgramInOmniFocus(removeMarkedObjectsRunInsideOmniFocus, TEST_FIXTURE_MARKER, SHORTEST_SAFE_MARKER_LENGTH);
+export const removeTestFixtures = () => runProgramInOmniFocus(removeMarkedObjectsRunInsideOmniFocus, TEST_FIXTURE_MARKER, SHORTEST_SAFE_MARKER_LENGTH);
