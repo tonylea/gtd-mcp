@@ -1,9 +1,9 @@
 import { execFile } from 'node:child_process';
-import { SerialQueue } from './serialQueue.ts';
-import { gtdQueriesRunInsideOmniFocus } from './gtdQueries.ts';
-import type { GtdQueries } from './gtdQueries.ts';
-import { gtdCommandsRunInsideOmniFocus } from './gtdCommands.ts';
 import type { GtdCommands } from './gtdCommands.ts';
+import { gtdCommandsRunInsideOmniFocus } from './gtdCommands.ts';
+import type { GtdQueries } from './gtdQueries.ts';
+import { gtdQueriesRunInsideOmniFocus } from './gtdQueries.ts';
+import { SerialQueue } from './serialQueue.ts';
 
 const OSASCRIPT_LINES = [
   'on run argv',
@@ -47,10 +47,17 @@ export function runProgramInOmniFocus<A extends unknown[], R>(program: (...args:
   return runExpression(`(${program.toString()})(...${JSON.stringify(args)})`) as Promise<R>;
 }
 
+export function runProgramWithGtdCommandsAndQueries<A extends unknown[], R>(
+  program: (commands: GtdCommands, queries: GtdQueries, ...args: A) => R,
+  ...args: A
+): Promise<R> {
+  const instantiated = [gtdCommandsRunInsideOmniFocus, gtdQueriesRunInsideOmniFocus].map((gtdProgram) => `(${gtdProgram.toString()})()`);
+  return runExpression(`(${program.toString()})(${instantiated.join(', ')}, ...${JSON.stringify(args)})`) as Promise<R>;
+}
+
 type Program = () => Record<string, (...args: never[]) => unknown>;
 
-const memberCall = (program: Program, name: string, argumentList: string) =>
-  `(${program.toString()})()[${JSON.stringify(name)}](${argumentList})`;
+const memberCall = (program: Program, name: string, argumentList: string) => `(${program.toString()})()[${JSON.stringify(name)}](${argumentList})`;
 
 const spread = (args: unknown[]) => `...${JSON.stringify(args)}`;
 

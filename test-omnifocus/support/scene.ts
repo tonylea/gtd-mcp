@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { gtdCommandsRunInsideOmniFocus } from '../../src/omnifocus/gtdCommands.ts';
-import { gtdQueriesRunInsideOmniFocus } from '../../src/omnifocus/gtdQueries.ts';
-import { runProgramInOmniFocus } from '../../src/omnifocus/runInOmniFocus.ts';
+import type { GtdCommands } from '../../src/omnifocus/gtdCommands.ts';
+import type { GtdQueries } from '../../src/omnifocus/gtdQueries.ts';
+import { runProgramWithGtdCommandsAndQueries } from '../../src/omnifocus/runInOmniFocus.ts';
 import { TEST_FIXTURE_MARKER } from '../../src/omnifocus/testFixtures.ts';
 
 export interface SceneRef {
@@ -16,11 +16,19 @@ export interface SceneStep {
 
 export const createdAs = (name: string): SceneRef => ({ createdAs: name });
 
-function buildSceneRunInsideOmniFocus(commandsSource: string, queriesSource: string, steps: SceneStep[]) {
-  type Members = Record<string, (args: unknown) => unknown>;
-  const instantiate = (programSource: string) => ((0, eval)(`(${programSource})`) as () => Members)();
-  const commands = instantiate(commandsSource);
-  const queries = instantiate(queriesSource);
+function buildSceneRunInsideOmniFocus(commands: GtdCommands, queries: GtdQueries, steps: SceneStep[]) {
+  const create: Record<SceneStep['create'], (args: never) => string> = {
+    Task: commands.createTask,
+    Project: commands.createProject,
+    Folder: commands.createFolder,
+    Tag: commands.createTag,
+  };
+  const read: Record<SceneStep['create'], (args: { id: string }) => unknown> = {
+    Task: queries.getTask,
+    Project: queries.getProject,
+    Folder: queries.getFolder,
+    Tag: queries.getTag,
+  };
   const ids: Record<string, string> = {};
 
   const idCreatedAs = (name: string) => {
@@ -39,19 +47,14 @@ function buildSceneRunInsideOmniFocus(commandsSource: string, queriesSource: str
     return resolved;
   };
 
-  for (const step of steps) ids[step.as] = commands[`create${step.create}`]!(resolveAll(step.args)) as string;
+  for (const step of steps) ids[step.as] = create[step.create](resolveAll(step.args) as never);
 
   const scene: Record<string, unknown> = {};
-  for (const step of steps) scene[step.as] = queries[`get${step.create}`]!({ id: idCreatedAs(step.as) });
+  for (const step of steps) scene[step.as] = read[step.create]({ id: idCreatedAs(step.as) });
   return scene;
 }
 
 export function buildScene<Scene>(steps: SceneStep[]): Promise<Scene> {
   for (const step of steps) assert.ok(step.args.name.startsWith(TEST_FIXTURE_MARKER), `scene object without the fixture marker: ${step.args.name}`);
-  return runProgramInOmniFocus(
-    buildSceneRunInsideOmniFocus,
-    gtdCommandsRunInsideOmniFocus.toString(),
-    gtdQueriesRunInsideOmniFocus.toString(),
-    steps,
-  ) as Promise<Scene>;
+  return runProgramWithGtdCommandsAndQueries(buildSceneRunInsideOmniFocus, steps) as Promise<Scene>;
 }
