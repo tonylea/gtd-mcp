@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "description": "MCP server for GTD in OmniFocus",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tonylea/gtd-mcp.git"
+  },
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -13,15 +17,25 @@
     "test": "node --test \"test/*.test.ts\"",
     "test:build": "npm run build && MCP_SERVER_ENTRY=dist/stdio.js node --test \"test/*.test.ts\"",
     "test:omnifocus": "node --test --test-concurrency=1 \"test-omnifocus/*.test.ts\"",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "prepare": "husky",
+    "release": "commit-and-tag-version"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.6.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@commitlint/cli": "21.2.4",
+    "@commitlint/config-conventional": "21.2.4",
     "@modelcontextprotocol/client": "^2.6.0",
+    "@secretlint/secretlint-rule-preset-recommend": "13.1.0",
     "@types/node": "^26.0.0",
+    "commit-and-tag-version": "13.3.0",
+    "cspell": "10.4.1",
+    "husky": "9.1.7",
+    "markdownlint-cli2": "0.24.0",
+    "secretlint": "13.1.0",
     "typescript": "^7.1.2"
   },
   "bin": {

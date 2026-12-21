@@ -16,7 +16,7 @@ A personal, opinionated MCP server: OmniFocus for GTD task and project managemen
 ## Design
 
 - Follow SOLID, DRY, KISS and YAGNI. Build what the current round needs; leave a seam for known future work and build that work when its round comes.
-- Use the foundational design patterns (catalogue: https://refactoring.guru/design-patterns/catalog) where the problem calls for one, and name the pattern in the code.
+- Use the foundational design patterns (catalogue: <https://refactoring.guru/design-patterns/catalog>) where the problem calls for one, and name the pattern in the code.
 - Before adding or changing functionality, read `docs/design.md`: the decisions already made and why. Record new decisions there.
 
 ## Subagents
