@@ -73,5 +73,5 @@ jobs:
           node scripts/bumpHomebrewFormula.ts "$TAP_PATH/$FORMULA" "$TARBALL_URL" "$TARBALL_SHA256"
           git -C "$TAP_PATH" config user.name "github-actions[bot]"
           git -C "$TAP_PATH" config user.email "github-actions[bot]@users.noreply.github.com"
-          git -C "$TAP_PATH" commit --all --message "gtd-mcp ${VERSION#v}"
+          git -C "$TAP_PATH" commit --all --message "feat(gtd-mcp): ${VERSION#v}"
           git -C "$TAP_PATH" push origin HEAD:main
