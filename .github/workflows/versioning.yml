@@ -21,3 +21,57 @@ jobs:
       release-as: ${{ inputs.release-as }}
     secrets:
       release-deploy-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+
+  homebrew-formula:
+    needs: [release]
+    if: needs.release.outputs.version != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      TAP_REPOSITORY: tonylea/homebrew-tap
+      TAP_PATH: homebrew-tap
+      FORMULA: Formula/gtd-mcp.rb
+      HUSKY: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.VERSION }}
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+
+      - run: npm ci
+
+      - name: Pack the release and attach the tarball to it
+        id: tarball
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pack_dir="$RUNNER_TEMP/pack"
+          mkdir -p "$pack_dir"
+          npm pack --pack-destination "$pack_dir"
+          tarball=$(ls "$pack_dir"/*.tgz)
+          gh release upload "$VERSION" "$tarball"
+          echo "url=https://github.com/${GITHUB_REPOSITORY}/releases/download/${VERSION}/$(basename "$tarball")" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$tarball" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.TAP_REPOSITORY }}
+          ssh-key: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+          path: ${{ env.TAP_PATH }}
+
+      - name: Push the formula bump to the tap
+        env:
+          TARBALL_URL: ${{ steps.tarball.outputs.url }}
+          TARBALL_SHA256: ${{ steps.tarball.outputs.sha256 }}
+        run: |
+          node scripts/bumpHomebrewFormula.ts "$TAP_PATH/$FORMULA" "$TARBALL_URL" "$TARBALL_SHA256"
+          git -C "$TAP_PATH" config user.name "github-actions[bot]"
+          git -C "$TAP_PATH" config user.email "github-actions[bot]@users.noreply.github.com"
+          git -C "$TAP_PATH" commit --all --message "gtd-mcp ${VERSION#v}"
+          git -C "$TAP_PATH" push origin HEAD:main
