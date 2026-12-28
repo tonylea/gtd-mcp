@@ -1,6 +1,6 @@
 {
   "name": "gtd",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "MCP server for GTD in OmniFocus",
   "private": true,
   "repository": {
