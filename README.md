@@ -103,19 +103,16 @@ Each project carries a next review date. The review worklist comes from existing
 ## Requirements
 
 - macOS with OmniFocus 4, running
-- Node.js 24 or later
+- [Homebrew](https://brew.sh), which brings Node.js with it
 
 ## Install
 
 ```sh
-git clone <this repository>
-cd <the cloned folder>
-npm install
-npm run build
-npm install -g .
+brew tap tonylea/tap
+brew install gtd-mcp
 ```
 
-The global install links to this checkout. After pulling changes, `npm run build` is all that is needed.
+This installs the gtd MCP server. Register it with your client below, and the client starts it when needed. Each release updates the formula, so `brew upgrade gtd-mcp` picks up new versions.
 
 Register it with Claude Code:
 
@@ -139,7 +136,9 @@ The first call makes macOS ask whether the host app (your terminal, or Claude) m
 
 ## Development
 
-Node runs the TypeScript sources directly, so there is no build step while developing.
+Developing needs Node.js 24 or later. Node runs the TypeScript sources directly, so there is no build step while developing.
+
+To run a local checkout as the `gtd` command in place of the Homebrew one, run `brew unlink gtd-mcp`, then `npm run build` and `npm install -g .`. The global install links to the checkout, so after pulling changes `npm run build` is all that is needed. `brew link gtd-mcp` switches back.
 
 | Command | What it does |
 | --- | --- |
